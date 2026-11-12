@@ -19,13 +19,12 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Configurar Gradle
-        uses: gradle/actions/setup-gradle@v3
+      - name: Compilar APK com Gradle Limpo
+        uses: gradle/gradle-build-action@v3
         with:
           gradle-version: '8.4'
-
-      - name: Compilar APK de Debug
-        run: gradle assembleDebug
+          cache-read-only: true
+          arguments: assembleDebug
 
       - name: Disponibilizar APK para Download
         uses: actions/upload-artifact@v4
