@@ -37,11 +37,11 @@ class FuelScreen(carContext: CarContext) : Screen(carContext) {
 
         val rowMedia = Row.Builder()
             .setTitle("Média de Consumo")
-            .addText(if (media > 0) "%.2f km/L".format(media) else "Nenhum dado registrado")
+            .addText(if (media > 0) "%.2f km/L".format(media) else "Abasteça e salve no celular")
             .build()
 
         val rowCustos = Row.Builder()
-            .setTitle("Último Abastecimento e Custo/Km")
+            .setTitle("Custos Atuais")
             .addText("Gasto: R$ %.2f | Custo: R$ %.2f/km".format(gasto, custoKm))
             .build()
 
@@ -50,14 +50,14 @@ class FuelScreen(carContext: CarContext) : Screen(carContext) {
             .addRow(rowCustos)
             .addAction(
                 Action.Builder()
-                    .setTitle("Atualizar Tela")
+                    .setTitle("Atualizar")
                     .setOnClickListener { invalidate() }
                     .build()
             )
             .build()
 
         return PaneTemplate.Builder(pane)
-            .setTitle("Controle de Combustível")
+            .setTitle("Meu Combustível")
             .build()
     }
 }
