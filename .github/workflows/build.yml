@@ -19,12 +19,12 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Compilar APK com Gradle Limpo
-        uses: gradle/gradle-build-action@v3
-        with:
-          gradle-version: '8.4'
-          cache-read-only: true
-          arguments: assembleDebug
+      - name: Instalar Gradle e Compilar
+        run: |
+          wget https://services.gradle.org/distributions/gradle-8.4-bin.zip
+          unzip gradle-8.4-bin.zip
+          export PATH=$PWD/gradle-8.4/bin:$PATH
+          gradle assembleDebug
 
       - name: Disponibilizar APK para Download
         uses: actions/upload-artifact@v4
