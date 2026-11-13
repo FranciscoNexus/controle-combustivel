@@ -19,24 +19,16 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Baixar e Instalar Android Command Line Tools
-        run: |
-          mkdir -p android-sdk/cmdline-tools
-          wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O tools.zip
-          unzip -q tools.zip -d android-sdk/cmdline-tools
-          mv android-sdk/cmdline-tools/cmdline-tools android-sdk/cmdline-tools/latest
-          export ANDROID_HOME=$PWD/android-sdk
-          export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$PATH
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0"
-
-      - name: Compilar APK Direto com SDK
-        run: |
-          export ANDROID_HOME=$PWD/android-sdk
-          chmod +x ./gradlew || true
-          # Se o gradlew não existir localmente, geramos via comando padrão do gradle instalado no runner
-          gradle wrapper --gradle-version 8.4
-          ./gradlew assembleDebug
+      - name: Compilar com Android Build Action
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          force-avd-creation: false
+          profile: pixel_2
+          script: ./gradlew assembleDebug --no-daemon
 
       - name: Disponibilizar APK para Download
         uses: actions/upload-artifact@v4
