@@ -19,12 +19,13 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Instalar Gradle e Compilar
-        run: |
-          wget https://services.gradle.org/distributions/gradle-8.4-bin.zip
-          unzip gradle-8.4-bin.zip
-          export PATH=$PWD/gradle-8.4/bin:$PATH
-          gradle assembleDebug
+      - name: Configurar Gradle Wrapper
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.4'
+
+      - name: Compilar APK
+        run: gradle assembleDebug
 
       - name: Disponibilizar APK para Download
         uses: actions/upload-artifact@v4
