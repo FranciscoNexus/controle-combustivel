@@ -1,0 +1,29 @@
+# Meu Combustível
+
+Aplicativo Android para controlar o consumo de combustível: lançar cada abastecimento (odômetro, litros, preço, tanque cheio ou parcial, etanol ou gasolina) e ver km/L, R$/litro e R$/km.
+
+Feito para carros sem computador de bordo. Idioma: português do Brasil.
+
+## Estado atual
+
+Fase 1 (fundação): o projeto compila e gera um APK assinado. A tela de lançamento ainda é provisória.
+
+Próximas fases: banco de dados com histórico, telas novas, extras (backup CSV, gráfico, etanol × gasolina) e, no futuro, leitura do carro por OBD2.
+
+## Como baixar o APK de teste
+
+1. No GitHub, abra a aba **Actions** e toque na execução mais recente (marcada em verde).
+2. Role até **Artifacts** e toque em **MeuCombustivel-APK**. Baixa um `.zip`.
+3. Extraia o `.zip` e instale o `.apk` (o Android pede para permitir "instalar apps desconhecidos").
+
+## Assinatura
+
+O APK é assinado com uma chave fixa, lida dos Secrets do repositório: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` e `KEY_PASSWORD`. Com a mesma chave, cada novo APK atualiza o anterior sem apagar os dados. Guarde o arquivo `.jks` em um lugar seguro: se perdê-lo, será preciso desinstalar o app para instalar uma versão assinada com outra chave.
+
+## Estrutura
+
+```
+app/src/main/java/com/uso/combustivel/   código Kotlin
+app/src/main/res/values/strings.xml      todos os textos (pt-BR)
+.github/workflows/build.yml              build automático no GitHub Actions
+```

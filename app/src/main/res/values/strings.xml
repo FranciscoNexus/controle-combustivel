@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Português do Brasil (padrão). Todos os textos do app ficam aqui, nunca soltos no código.
+     Regras: apóstrofo escrito como \', ">" como &gt; e "&" como &amp;. -->
+<resources>
+    <string name="app_name">Meu Combustível</string>
+
+    <!-- Tela provisória de lançamento (será substituída na fase 3) -->
+    <string name="registrar_titulo">Registrar Abastecimento</string>
+    <string name="hint_km">Km rodados desde o último tanque (ex: 420.5)</string>
+    <string name="hint_litros">Litros abastecidos (ex: 35.2)</string>
+    <string name="hint_valor">Valor total gasto em R$ (ex: 205.00)</string>
+    <string name="botao_salvar">Salvar</string>
+    <string name="msg_salvo">Salvo! Média: %1$.2f km/L</string>
+    <string name="msg_preencha">Preencha Km e Litros corretamente</string>
+</resources>

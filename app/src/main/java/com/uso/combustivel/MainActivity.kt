@@ -2,6 +2,7 @@ package com.uso.combustivel
 
 import android.content.Context
 import android.os.Bundle
+import android.text.InputType
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -9,11 +10,19 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 
+// Tela provisória da fase 1: só garante que o app compila e abre.
+// Será substituída por banco de dados + telas novas nas fases 2 e 3.
 class MainActivity : AppCompatActivity() {
+
+    // Aceita vírgula ou ponto como separador decimal (teclado brasileiro).
+    private fun EditText.numero(): Float =
+        text.toString().trim().replace(',', '.').toFloatOrNull() ?: 0f
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         val prefs = getSharedPreferences("FuelData", Context.MODE_PRIVATE)
+        val tipoNumero = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
 
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -21,32 +30,32 @@ class MainActivity : AppCompatActivity() {
         }
 
         val title = TextView(this).apply {
-            text = "Registrar Abastecimento"
+            text = getString(R.string.registrar_titulo)
             textSize = 22f
             setPadding(0, 0, 0, 32)
         }
 
         val inputKm = EditText(this).apply {
-            hint = "Km rodados desde o último tanque (ex: 420.5)"
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            hint = getString(R.string.hint_km)
+            inputType = tipoNumero
         }
 
         val inputLitros = EditText(this).apply {
-            hint = "Litros abastecidos (ex: 35.2)"
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            hint = getString(R.string.hint_litros)
+            inputType = tipoNumero
         }
 
         val inputValor = EditText(this).apply {
-            hint = "Valor total gasto em R$ (ex: 205.00)"
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            hint = getString(R.string.hint_valor)
+            inputType = tipoNumero
         }
 
         val btnSalvar = Button(this).apply {
-            text = "Salvar e Atualizar Android Auto"
+            text = getString(R.string.botao_salvar)
             setOnClickListener {
-                val km = inputKm.text.toString().toFloatOrNull() ?: 0f
-                val litros = inputLitros.text.toString().toFloatOrNull() ?: 0f
-                val valor = inputValor.text.toString().toFloatOrNull() ?: 0f
+                val km = inputKm.numero()
+                val litros = inputLitros.numero()
+                val valor = inputValor.numero()
 
                 if (km > 0 && litros > 0) {
                     val media = km / litros
@@ -59,12 +68,20 @@ class MainActivity : AppCompatActivity() {
                         putFloat("ultimo_km", km)
                         apply()
                     }
-                    Toast.makeText(this@MainActivity, "Salvo! Média: %.2f km/L".format(media), Toast.LENGTH_LONG).show()
+                    Toast.makeText(
+                        this@MainActivity,
+                        getString(R.string.msg_salvo, media),
+                        Toast.LENGTH_LONG
+                    ).show()
                     inputKm.text.clear()
                     inputLitros.text.clear()
                     inputValor.text.clear()
                 } else {
-                    Toast.makeText(this@MainActivity, "Preencha Km e Litros corretamente", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        this@MainActivity,
+                        getString(R.string.msg_preencha),
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             }
         }

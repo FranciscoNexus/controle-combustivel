@@ -1,0 +1,15 @@
+# Gradle / Android
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+
+# Chaves de assinatura: NUNCA enviar para o repositório (ficam nos Secrets do GitHub)
+*.jks
+*.keystore
+
+# IDE
+.idea/
+*.iml
+.DS_Store
