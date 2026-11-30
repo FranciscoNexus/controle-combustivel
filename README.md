@@ -1,4 +1,4 @@
-# Meu Combustível
+# Bordo
 
 Aplicativo Android para controlar o consumo de combustível: lançar cada abastecimento (odômetro, litros, preço, tanque cheio ou parcial, etanol ou gasolina) e ver km/L, R$/litro e R$/km.
 
@@ -6,7 +6,7 @@ Feito para carros sem computador de bordo. Idioma: português do Brasil.
 
 ## Estado atual
 
-Fase 1 (fundação): o projeto compila e gera um APK assinado. A tela de lançamento ainda é provisória.
+Fase 1 (fundação) concluída: o projeto compila e gera um APK assinado. Passo 0: nome Bordo e ícone novo. A tela de lançamento ainda é provisória.
 
 Próximas fases: banco de dados com histórico, telas novas, extras (backup CSV, gráfico, etanol × gasolina) e, no futuro, leitura do carro por OBD2.
 

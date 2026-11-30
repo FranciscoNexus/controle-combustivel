@@ -2,7 +2,7 @@
 <!-- Português do Brasil (padrão). Todos os textos do app ficam aqui, nunca soltos no código.
      Regras: apóstrofo escrito como \', ">" como &gt; e "&" como &amp;. -->
 <resources>
-    <string name="app_name">Meu Combustível</string>
+    <string name="app_name">Bordo</string>
 
     <!-- Tela provisória de lançamento (será substituída na fase 3) -->
     <string name="registrar_titulo">Registrar Abastecimento</string>
