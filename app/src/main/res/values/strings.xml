@@ -10,8 +10,6 @@
     <string name="aba_historico">Histórico</string>
 
     <!-- Telas ainda em construção -->
-    <string name="em_breve_abastecer_titulo">Abastecer</string>
-    <string name="em_breve_abastecer_msg">Em breve você lança seus abastecimentos por aqui.</string>
     <string name="em_breve_historico_titulo">Histórico</string>
     <string name="em_breve_historico_msg">Em breve você vê, edita e exclui seus abastecimentos por aqui.</string>
 
@@ -59,4 +57,79 @@
     <string name="resumo_familia">%1$s: %2$s km/L, %3$s por km (%4$d trechos)</string>
     <string name="familia_etanol">Etanol</string>
     <string name="familia_gasolina">Gasolina</string>
+
+    <!-- Abastecer -->
+    <string name="abastecer_titulo">Abastecer</string>
+    <string name="abastecer_secao_odometro">Odômetro</string>
+    <string name="abastecer_odometro_label">Km do painel</string>
+    <string name="abastecer_ultimo_registro">Último registro: %1$s km</string>
+    <string name="abastecer_primeiro_registro">Primeiro registro: digite o km do painel.</string>
+    <string name="aviso_odometro_menor">Este odômetro é menor que o de um registro anterior. Confira antes de salvar.</string>
+    <string name="aviso_odometro_maior">Este odômetro é maior que o de um registro mais recente. Confira a data e o valor.</string>
+
+    <string name="abastecer_secao_combustivel">Combustível</string>
+    <string name="combustivel_etanol">Etanol</string>
+    <string name="combustivel_gasolina_comum">Gasolina comum</string>
+    <string name="combustivel_gasolina_aditivada">Gasolina aditivada</string>
+    <string name="abastecer_tanque">Tanque</string>
+    <string name="tanque_cheio">Tanque cheio</string>
+    <string name="tanque_parcial">Parcial</string>
+
+    <string name="abastecer_secao_valores">Litros e valor</string>
+    <string name="abastecer_valores_dica">Preencha dois deles: o terceiro é calculado sozinho.</string>
+    <string name="campo_litros">Litros</string>
+    <string name="campo_preco">Preço por litro</string>
+    <string name="campo_valor_pago">Valor pago</string>
+    <string name="campo_bruto">Valor sem desconto (opcional)</string>
+    <string name="unidade_litros">L</string>
+    <string name="unidade_reais_litro">R$/L</string>
+    <string name="unidade_reais">R$</string>
+    <string name="campo_calculado">Calculado automaticamente</string>
+    <string name="campo_preco_sugerido">Sugestão do último abastecimento</string>
+    <string name="abastecer_desconto">Desconto: %1$s</string>
+    <string name="abastecer_bruto_invalido">O valor sem desconto não pode ser menor que o valor pago.</string>
+
+    <string name="abastecer_secao_data_hora">Data e hora</string>
+    <string name="abastecer_data_hora_agora">Agora (automática)</string>
+    <string name="botao_alterar">Alterar</string>
+    <string name="botao_usar_agora">Usar agora</string>
+    <string name="botao_ok">OK</string>
+
+    <string name="abastecer_secao_posto">Posto e pagamento</string>
+    <string name="posto_campo">Posto (opcional)</string>
+    <string name="local_nenhum">Use a localização para reconhecer o posto sozinho, ou digite o nome.</string>
+    <string name="local_buscando">Buscando a localização…</string>
+    <string name="local_reconhecido">Posto reconhecido pela localização.</string>
+    <string name="local_novo">Local novo. Dê um nome ao posto (opcional): o app lembra na próxima vez.</string>
+    <string name="local_sem_permissao">Sem permissão de localização. O app funciona normal: digite o posto se quiser.</string>
+    <string name="local_desligado">A localização do celular está desligada.</string>
+    <string name="local_falhou">Não consegui obter a localização agora.</string>
+    <string name="local_impreciso">A localização veio imprecisa. Tente de novo ao ar livre ou permita a localização precisa.</string>
+    <string name="local_data_manual">Com data e hora alteradas, a localização não é usada. Digite o posto se quiser.</string>
+    <string name="botao_usar_localizacao">Usar minha localização</string>
+    <string name="botao_descartar_localizacao">Não estou no posto (descartar localização)</string>
+    <string name="abastecer_pagamento">Forma de pagamento (opcional)</string>
+    <string name="pagamento_dinheiro">Dinheiro</string>
+    <string name="pagamento_pix">Pix</string>
+    <string name="pagamento_debito">Débito</string>
+    <string name="pagamento_credito">Crédito</string>
+    <string name="pagamento_outro">Outro</string>
+
+    <string name="botao_salvar_abastecimento">Salvar abastecimento</string>
+    <string name="abastecer_faltam">Falta preencher: km do painel, combustível e dois entre litros, preço e valor pago.</string>
+    <string name="abastecer_erro_salvar">Não consegui salvar. Tente de novo.</string>
+
+    <!-- Cartão do resultado, fixo depois de salvar -->
+    <string name="resultado_titulo">Abastecimento salvo</string>
+    <string name="resultado_linha_abastecimento">%1$s km · %2$s L · %3$s</string>
+    <string name="resultado_media_valor">%1$s km/L</string>
+    <string name="resultado_trecho">Trecho: %1$s km com %2$s L</string>
+    <string name="resultado_custo_km">Custo: %1$s por km</string>
+    <string name="resultado_preco">Preço efetivo: %1$s por litro</string>
+    <string name="resultado_desconto">Desconto recebido: %1$s</string>
+    <string name="resultado_misto">Houve troca de combustível neste trecho: a média mistura etanol e gasolina.</string>
+    <string name="resultado_parcial">Tanque parcial: a média sai quando você abastecer até encher o tanque.</string>
+    <string name="resultado_partida">Este é o primeiro tanque cheio: serve de ponto de partida. A média começa no próximo.</string>
+    <string name="resultado_sem_media">Não deu para calcular a média deste trecho. Confira o odômetro.</string>
+    <string name="resultado_fechar">Fechar</string>
 </resources>

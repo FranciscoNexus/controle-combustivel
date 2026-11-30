@@ -42,6 +42,25 @@ class Repositorio(private val banco: BancoBordo) {
         return resultado
     }
 
+    /**
+     * Salva um abastecimento novo (o posto, se houver, é criado na hora ou reaproveitado pelo nome).
+     * Devolve o id do registro criado.
+     */
+    fun salvar(abastecimento: Abastecimento): Long {
+        var id = 0L
+        banco.runInTransaction(Runnable {
+            val nome = abastecimento.posto?.trim()?.takeIf { it.isNotEmpty() }
+            val postoId: Long? = if (nome == null) {
+                null
+            } else {
+                dao.postos().firstOrNull { it.nome.equals(nome, ignoreCase = true) }?.id
+                    ?: dao.inserirPosto(PostoEntity(nome = nome))
+            }
+            id = dao.inserir(abastecimento.paraEntidade(postoId))
+        })
+        return id
+    }
+
     fun apagarTudo() {
         banco.runInTransaction(Runnable {
             dao.apagarAbastecimentos()

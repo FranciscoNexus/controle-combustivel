@@ -31,6 +31,7 @@ private enum class Aba(val rotulo: Int, val icone: ImageVector) {
 @Composable
 fun BordoApp() {
     val modelo: BordoViewModel = viewModel()
+    val modeloAbastecer: AbastecerViewModel = viewModel()
     val abas = Aba.entries
     var abaAtual by rememberSaveable { mutableIntStateOf(0) }
 
@@ -51,7 +52,7 @@ fun BordoApp() {
         val moldura = Modifier.padding(margens)
         when (abas[abaAtual]) {
             Aba.INICIO -> TelaInicio(modelo, moldura)
-            Aba.ABASTECER -> TelaEmBreve(R.string.em_breve_abastecer_titulo, R.string.em_breve_abastecer_msg, moldura)
+            Aba.ABASTECER -> TelaAbastecer(modeloAbastecer, moldura)
             Aba.HISTORICO -> TelaEmBreve(R.string.em_breve_historico_titulo, R.string.em_breve_historico_msg, moldura)
         }
     }
