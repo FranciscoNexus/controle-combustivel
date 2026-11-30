@@ -3,6 +3,7 @@
 package com.uso.combustivel.ui
 
 import android.Manifest
+import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,6 +65,8 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneOffset
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private enum class Seletor { NENHUM, DATA, HORA }
 
@@ -80,8 +84,35 @@ fun TelaAbastecer(modelo: AbastecerViewModel, modifier: Modifier = Modifier) {
     var seletor by remember { mutableStateOf(Seletor.NENHUM) }
     var diaEscolhido by remember { mutableStateOf<LocalDate?>(null) }
 
+    val escopo = rememberCoroutineScope()
+    var agoraNaTela by remember { mutableStateOf(LocalDateTime.now()) }
+
+    // Aviso do sistema "Ativar localização?": um toque em Ativar liga o GPS sem sair do app.
+    val ativarLocalizacao = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { retorno ->
+        if (retorno.resultCode == Activity.RESULT_OK) modelo.detectarLocalizacao() else modelo.localizacaoDesligada()
+    }
+
+    // Confere se a localização do celular está ligada; se não estiver, pede para ativar.
+    val buscarLocalizacao: () -> Unit = {
+        escopo.launch {
+            when (val configuracao = Localizador.verificarConfiguracao(contexto)) {
+                is ConfiguracaoGps.PrecisaAtivar -> ativarLocalizacao.launch(configuracao.pedido)
+                ConfiguracaoGps.Ligada -> modelo.detectarLocalizacao()
+                ConfiguracaoGps.Indisponivel -> modelo.detectarLocalizacao()
+            }
+        }
+    }
+
     val pedirPermissao = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedida ->
-        if (concedida) modelo.detectarLocalizacao() else modelo.semPermissao()
+        if (concedida) buscarLocalizacao() else modelo.semPermissao()
+    }
+
+    // Relógio da tela: só para mostrar a hora de agora (ao salvar vale o horário exato).
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(10_000)
+            agoraNaTela = LocalDateTime.now()
+        }
     }
 
     // Ao abrir a tela: se a permissão já foi dada, reconhece o posto sozinho.
@@ -233,7 +264,7 @@ fun TelaAbastecer(modelo: AbastecerViewModel, modifier: Modifier = Modifier) {
                 text = if (form.dataHoraManual) {
                     Formatacao.dataHora(form.dataHora)
                 } else {
-                    stringResource(R.string.abastecer_data_hora_agora)
+                    stringResource(R.string.abastecer_data_hora_agora, Formatacao.dataHora(agoraNaTela))
                 },
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -279,7 +310,7 @@ fun TelaAbastecer(modelo: AbastecerViewModel, modifier: Modifier = Modifier) {
                     OutlinedButton(
                         onClick = {
                             if (Localizador.temPermissao(contexto)) {
-                                modelo.detectarLocalizacao()
+                                buscarLocalizacao()
                             } else {
                                 pedirPermissao.launch(Manifest.permission.ACCESS_FINE_LOCATION)
                             }

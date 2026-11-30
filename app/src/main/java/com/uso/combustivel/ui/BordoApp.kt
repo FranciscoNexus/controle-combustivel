@@ -1,5 +1,7 @@
 package com.uso.combustivel.ui
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
@@ -17,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.uso.combustivel.R
@@ -34,6 +37,7 @@ fun BordoApp() {
     val modeloAbastecer: AbastecerViewModel = viewModel()
     val abas = Aba.entries
     var abaAtual by rememberSaveable { mutableIntStateOf(0) }
+    val tecladoAberto = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
     Scaffold(
         bottomBar = {
@@ -49,7 +53,13 @@ fun BordoApp() {
             }
         },
     ) { margens ->
-        val moldura = Modifier.padding(margens)
+        // Com o teclado aberto, a barra de baixo fica escondida atrás dele: não reserva o espaço dela,
+        // senão sobra uma faixa vazia entre o conteúdo e o teclado.
+        val moldura = if (tecladoAberto) {
+            Modifier.padding(top = margens.calculateTopPadding())
+        } else {
+            Modifier.padding(margens)
+        }
         when (abas[abaAtual]) {
             Aba.INICIO -> TelaInicio(modelo, moldura)
             Aba.ABASTECER -> TelaAbastecer(modeloAbastecer, moldura)

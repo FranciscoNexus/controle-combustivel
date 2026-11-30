@@ -11,7 +11,13 @@ import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Looper
+import androidx.activity.result.IntentSenderRequest
 import androidx.core.content.ContextCompat
+import com.google.android.gms.common.api.ResolvableApiException
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.LocationSettingsRequest
+import com.google.android.gms.location.Priority
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
@@ -22,12 +28,52 @@ sealed interface ResultadoGps {
     object Falhou : ResultadoGps
 }
 
+/** Resultado de "a localização do celular está ligada?". */
+sealed interface ConfiguracaoGps {
+    object Ligada : ConfiguracaoGps
+
+    /** Está desligada, mas o sistema pode perguntar "Ativar localização?" com um toque. */
+    data class PrecisaAtivar(val pedido: IntentSenderRequest) : ConfiguracaoGps
+
+    /** Sem como perguntar (por exemplo, sem serviços do Google). */
+    object Indisponivel : ConfiguracaoGps
+}
+
 /** Pega a localização atual com o GPS nativo do Android (sem serviços pagos nem bibliotecas extras). */
 object Localizador {
 
     fun temPermissao(contexto: Context): Boolean =
         ContextCompat.checkSelfPermission(contexto, Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Confere se a localização do celular está ligada. Se não estiver, devolve o pedido para mostrar
+     * o aviso do sistema "Ativar localização?" (o Android não deixa nenhum app ligar sem esse toque).
+     */
+    suspend fun verificarConfiguracao(contexto: Context): ConfiguracaoGps =
+        suspendCancellableCoroutine<ConfiguracaoGps> { cont ->
+            try {
+                val pedido = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 5_000L).build()
+                val configuracao = LocationSettingsRequest.Builder()
+                    .addLocationRequest(pedido)
+                    .setAlwaysShow(true)
+                    .build()
+                LocationServices.getSettingsClient(contexto).checkLocationSettings(configuracao)
+                    .addOnSuccessListener {
+                        if (cont.isActive) cont.resume(ConfiguracaoGps.Ligada)
+                    }
+                    .addOnFailureListener { erro ->
+                        val resposta: ConfiguracaoGps = if (erro is ResolvableApiException) {
+                            ConfiguracaoGps.PrecisaAtivar(IntentSenderRequest.Builder(erro.resolution).build())
+                        } else {
+                            ConfiguracaoGps.Indisponivel
+                        }
+                        if (cont.isActive) cont.resume(resposta)
+                    }
+            } catch (e: Exception) {
+                if (cont.isActive) cont.resume(ConfiguracaoGps.Indisponivel)
+            }
+        }
 
     /** Tenta o GPS e, se não vier, a localização por rede. Pode demorar até cerca de 25 segundos. */
     suspend fun obter(contexto: Context): ResultadoGps {

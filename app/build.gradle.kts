@@ -74,6 +74,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
+    // Só para o aviso do sistema "Ativar localização?" (grátis). A leitura do GPS continua nativa.
+    implementation("com.google.android.gms:play-services-location:21.3.0")
+
     // Banco de dados local (Room), com o processador de anotações via KSP
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")

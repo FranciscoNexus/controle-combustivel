@@ -90,7 +90,7 @@
     <string name="abastecer_bruto_invalido">O valor sem desconto não pode ser menor que o valor pago.</string>
 
     <string name="abastecer_secao_data_hora">Data e hora</string>
-    <string name="abastecer_data_hora_agora">Agora (automática)</string>
+    <string name="abastecer_data_hora_agora">%1$s (automática)</string>
     <string name="botao_alterar">Alterar</string>
     <string name="botao_usar_agora">Usar agora</string>
     <string name="botao_ok">OK</string>
@@ -102,7 +102,7 @@
     <string name="local_reconhecido">Posto reconhecido pela localização.</string>
     <string name="local_novo">Local novo. Dê um nome ao posto (opcional): o app lembra na próxima vez.</string>
     <string name="local_sem_permissao">Sem permissão de localização. O app funciona normal: digite o posto se quiser.</string>
-    <string name="local_desligado">A localização do celular está desligada.</string>
+    <string name="local_desligado">A localização do celular está desligada. Toque em Usar minha localização para ativar.</string>
     <string name="local_falhou">Não consegui obter a localização agora.</string>
     <string name="local_impreciso">A localização veio imprecisa. Tente de novo ao ar livre ou permita a localização precisa.</string>
     <string name="local_data_manual">Com data e hora alteradas, a localização não é usada. Digite o posto se quiser.</string>

@@ -59,7 +59,7 @@ class AbastecerViewModel(app: Application) : AndroidViewModel(app) {
         val ordenada = ordenar(lista)
         val referencia = (if (combustivel != null) ordenada.lastOrNull { it.combustivel == combustivel } else null)
             ?: ordenada.lastOrNull()
-        return referencia?.let { Numeros.formatar(it.precoLitroEfetivo, 3) } ?: ""
+        return referencia?.let { Numeros.formatarPreco(it.precoLitroEfetivo) } ?: ""
     }
 
     private fun sugerirPrecoInicial(lista: List<Abastecimento>) {
@@ -146,6 +146,10 @@ class AbastecerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun descartarLocalizacao() {
         _form.update { semLocalizacao(it) }
+    }
+
+    fun localizacaoDesligada() {
+        _form.update { it.copy(statusLocal = StatusLocal.DESLIGADO) }
     }
 
     fun semPermissao() {

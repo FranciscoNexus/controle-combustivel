@@ -27,6 +27,9 @@ class FormularioTest {
     fun formatarNumeros() {
         assertEquals("4,899", Numeros.formatar(4.899, 3))
         assertEquals("100,05", Numeros.formatarCentavos(10005))
+        assertEquals("4,39", Numeros.formatarPreco(4.39))
+        assertEquals("4,899", Numeros.formatarPreco(4.899))
+        assertEquals("4,00", Numeros.formatarPreco(4.0))
     }
 
     @Test
@@ -68,7 +71,7 @@ class FormularioTest {
             listOf(CampoPreco.LITROS, CampoPreco.VALOR),
         )
         assertEquals(CampoPreco.PRECO, r.calculado)
-        assertEquals("4,000", r.valores.preco)
+        assertEquals("4,00", r.valores.preco)
     }
 
     @Test

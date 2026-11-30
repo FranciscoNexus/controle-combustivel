@@ -58,6 +58,12 @@ object Numeros {
     fun formatar(valor: Double, casas: Int): String =
         BigDecimal.valueOf(valor).setScale(casas, RoundingMode.HALF_UP).toPlainString().replace('.', ',')
 
+    /** Preço por litro: até 3 casas, sem o zero final ("4,39" em vez de "4,390"). */
+    fun formatarPreco(valor: Double): String {
+        val tres = formatar(valor, 3)
+        return if (tres.endsWith("0")) tres.dropLast(1) else tres
+    }
+
     fun formatarCentavos(centavos: Long): String =
         BigDecimal.valueOf(centavos, 2).toPlainString().replace('.', ',')
 }
@@ -95,7 +101,7 @@ fun completarTres(valores: ValoresDigitados, editados: List<CampoPreco>): Calcul
         )
         CampoPreco.PRECO -> valores.copy(
             preco = if (litrosMl != null && centavos != null) {
-                Preco.porLitro(centavos, litrosMl)?.let { Numeros.formatar(it, 3) } ?: ""
+                Preco.porLitro(centavos, litrosMl)?.let { Numeros.formatarPreco(it) } ?: ""
             } else {
                 ""
             },
