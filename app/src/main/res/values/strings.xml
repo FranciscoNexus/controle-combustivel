@@ -4,12 +4,44 @@
 <resources>
     <string name="app_name">Bordo</string>
 
-    <!-- Tela provisória de lançamento (será substituída na fase 3) -->
-    <string name="registrar_titulo">Registrar Abastecimento</string>
-    <string name="hint_km">Km rodados desde o último tanque (ex: 420.5)</string>
-    <string name="hint_litros">Litros abastecidos (ex: 35.2)</string>
-    <string name="hint_valor">Valor total gasto em R$ (ex: 205.00)</string>
-    <string name="botao_salvar">Salvar</string>
-    <string name="msg_salvo">Salvo! Média: %1$.2f km/L</string>
-    <string name="msg_preencha">Preencha Km e Litros corretamente</string>
+    <!-- Tela provisória da fase 2 (será substituída na fase 3) -->
+    <string name="provisoria_titulo">Bordo — histórico</string>
+    <string name="botao_importar">Importar histórico (CSV)</string>
+    <string name="botao_exportar">Exportar CSV</string>
+    <string name="botao_apagar">Apagar tudo</string>
+    <string name="status_trabalhando">Processando…</string>
+    <string name="status_importado">Importados: %1$d. Já existiam (ignorados): %2$d.</string>
+    <string name="status_exportado">Exportado: %1$d abastecimentos.</string>
+    <string name="status_apagado">Tudo apagado.</string>
+    <string name="status_erros">Linhas com problema (%1$d):</string>
+    <string name="status_erro_linha">Linha %1$d: %2$s</string>
+    <string name="erro_ler_arquivo">Não consegui ler o arquivo.</string>
+    <string name="erro_gravar_arquivo">Não consegui gravar o arquivo.</string>
+
+    <string name="apagar_confirmar_titulo">Apagar tudo?</string>
+    <string name="apagar_confirmar_msg">Todos os abastecimentos e postos salvos neste aparelho serão apagados. Isso não pode ser desfeito.</string>
+    <string name="apagar_sim">Apagar</string>
+    <string name="cancelar">Cancelar</string>
+
+    <string name="motivo_cabecalho">cabeçalho do arquivo inválido</string>
+    <string name="motivo_data">data inválida</string>
+    <string name="motivo_odometro">odômetro inválido</string>
+    <string name="motivo_combustivel">combustível desconhecido</string>
+    <string name="motivo_litros">litros inválidos</string>
+    <string name="motivo_valor">valor inválido</string>
+    <string name="motivo_tanque">campo tanque_cheio inválido</string>
+    <string name="motivo_pagamento">forma de pagamento desconhecida</string>
+
+    <string name="resumo_vazio">Nenhum abastecimento ainda. Importe o histórico em CSV.</string>
+    <string name="resumo_registros">Abastecimentos: %1$d</string>
+    <string name="resumo_gasto">Gasto total: %1$s</string>
+    <string name="resumo_litros">Litros: %1$s</string>
+    <string name="resumo_media">Média geral: %1$s km/L</string>
+    <string name="resumo_preco_litro">Preço médio pago: %1$s por litro</string>
+    <string name="resumo_custo_km">Custo por km: %1$s</string>
+    <string name="resumo_desconto">Descontos recebidos: %1$s</string>
+    <string name="resumo_trechos">Trechos entre tanques cheios: %1$d (%2$d com troca de combustível)</string>
+    <string name="resumo_familia">%1$s: %2$s km/L, %3$s por km (%4$d trechos)</string>
+    <string name="familia_etanol">Etanol</string>
+    <string name="familia_gasolina">Gasolina</string>
 </resources>

@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("com.google.devtools.ksp")
 }
 
 // Chave de assinatura: vem de variáveis de ambiente (GitHub Secrets).
@@ -56,4 +57,11 @@ android {
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
+
+    // Banco de dados local (Room), com o processador de anotações via KSP
+    implementation("androidx.room:room-runtime:2.6.1")
+    ksp("androidx.room:room-compiler:2.6.1")
+
+    // Testes unitários (rodam no GitHub Actions antes de gerar o APK)
+    testImplementation("junit:junit:4.13.2")
 }

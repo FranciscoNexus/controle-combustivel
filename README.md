@@ -6,7 +6,7 @@ Feito para carros sem computador de bordo. Idioma: português do Brasil.
 
 ## Estado atual
 
-Fase 1 (fundação) concluída: o projeto compila e gera um APK assinado. Passo 0: nome Bordo e ícone novo. A tela de lançamento ainda é provisória.
+Fase 1 (fundação) e passo 0 (nome Bordo e ícone) concluídos. Fase 2 (dados e cálculos): banco Room, motor de cálculo (trechos entre tanques cheios, desconto, média por combustível), importar/exportar CSV e testes automáticos com o histórico do Drivvo. A tela ainda é provisória (importar, exportar e ver o resumo). A tela de lançamento ainda é provisória.
 
 Próximas fases: banco de dados com histórico, telas novas, extras (backup CSV, gráfico, etanol × gasolina) e, no futuro, leitura do carro por OBD2.
 

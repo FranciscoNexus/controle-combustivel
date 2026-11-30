@@ -36,6 +36,17 @@ jobs:
             echo "::warning::Secret KEYSTORE_BASE64 não encontrado. O APK será assinado com a chave de debug (não dá para atualizar por cima de um APK assinado com a chave fixa)."
           fi
 
+      - name: Rodar testes unitários
+        run: gradle testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Guardar relatório dos testes (se falhar)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Relatorio-dos-testes
+          path: app/build/reports/tests/
+          if-no-files-found: ignore
+
       - name: Compilar APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
