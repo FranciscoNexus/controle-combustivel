@@ -6,9 +6,11 @@ Feito para carros sem computador de bordo. Idioma: português do Brasil.
 
 ## Estado atual
 
-Fase 1 (fundação) e passo 0 (nome Bordo e ícone) concluídos. Fase 2 (dados e cálculos): banco Room, motor de cálculo (trechos entre tanques cheios, desconto, média por combustível), importar/exportar CSV e testes automáticos com o histórico do Drivvo. A tela ainda é provisória (importar, exportar e ver o resumo). A tela de lançamento ainda é provisória.
+Fase 1 (fundação), passo 0 (nome Bordo e ícone) e fase 2 (banco Room, motor de cálculo, importar/exportar CSV e testes com o histórico do Drivvo) concluídos.
 
-Próximas fases: banco de dados com histórico, telas novas, extras (backup CSV, gráfico, etanol × gasolina) e, no futuro, leitura do carro por OBD2.
+Fase 3 (telas em Jetpack Compose) em andamento: etapa 3A pronta (tema Material 3 claro/escuro, navegação com 3 abas, targetSdk 35, schema do Room exportado em `app/schemas` e banco com Flow). Faltam 3B (Abastecer), 3C (Histórico) e 3D (Início com indicadores). Hoje a aba Início tem o resumo e os botões de importar, exportar e apagar.
+
+Depois: leitura de cupom pela câmera, extras (gráfico, etanol × gasolina) e, no futuro, leitura do carro por OBD2.
 
 ## Como baixar o APK de teste
 

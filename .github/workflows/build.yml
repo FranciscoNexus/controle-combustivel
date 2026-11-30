@@ -3,6 +3,10 @@ name: Gerar APK
 on:
   push:
     branches: [ main ]
+    # Guardar só o schema do banco ou textos não precisa gerar um APK novo.
+    paths-ignore:
+      - 'app/schemas/**'
+      - '**.md'
   workflow_dispatch:
 
 jobs:
@@ -38,6 +42,13 @@ jobs:
 
       - name: Rodar testes unitários
         run: gradle testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Mostrar schema do banco (Room)
+        run: |
+          for f in $(find app/schemas -name '*.json' 2>/dev/null); do
+            echo "=== $f ==="
+            cat "$f"
+          done
 
       - name: Guardar relatório dos testes (se falhar)
         if: failure()

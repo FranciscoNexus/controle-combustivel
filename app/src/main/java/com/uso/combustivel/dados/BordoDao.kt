@@ -5,12 +5,17 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
 
 /** Acesso ao banco. Chamadas bloqueantes: sempre use fora da thread principal. */
 @Dao
 interface BordoDao {
     @Query("SELECT * FROM abastecimentos ORDER BY odometroKm, dataHora")
     fun abastecimentos(): List<AbastecimentoEntity>
+
+    /** Versão "ao vivo": emite uma lista nova sempre que a tabela muda. */
+    @Query("SELECT * FROM abastecimentos ORDER BY odometroKm, dataHora")
+    fun observarAbastecimentos(): Flow<List<AbastecimentoEntity>>
 
     @Insert
     fun inserir(abastecimento: AbastecimentoEntity): Long
@@ -26,6 +31,9 @@ interface BordoDao {
 
     @Query("SELECT * FROM postos ORDER BY nome")
     fun postos(): List<PostoEntity>
+
+    @Query("SELECT * FROM postos ORDER BY nome")
+    fun observarPostos(): Flow<List<PostoEntity>>
 
     @Insert
     fun inserirPosto(posto: PostoEntity): Long

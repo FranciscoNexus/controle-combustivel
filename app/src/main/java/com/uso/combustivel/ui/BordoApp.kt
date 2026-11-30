@@ -1,0 +1,58 @@
+package com.uso.combustivel.ui
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.uso.combustivel.R
+
+private enum class Aba(val rotulo: Int, val icone: ImageVector) {
+    INICIO(R.string.aba_inicio, Icons.Filled.Home),
+    ABASTECER(R.string.aba_abastecer, Icons.Filled.Add),
+    HISTORICO(R.string.aba_historico, Icons.AutoMirrored.Filled.List),
+}
+
+/** Raiz do app: barra de navegação embaixo com as 3 abas. */
+@Composable
+fun BordoApp() {
+    val modelo: BordoViewModel = viewModel()
+    val abas = Aba.entries
+    var abaAtual by rememberSaveable { mutableIntStateOf(0) }
+
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                abas.forEachIndexed { indice, aba ->
+                    NavigationBarItem(
+                        selected = abaAtual == indice,
+                        onClick = { abaAtual = indice },
+                        icon = { Icon(aba.icone, contentDescription = null) },
+                        label = { Text(stringResource(aba.rotulo)) },
+                    )
+                }
+            }
+        },
+    ) { margens ->
+        val moldura = Modifier.padding(margens)
+        when (abas[abaAtual]) {
+            Aba.INICIO -> TelaInicio(modelo, moldura)
+            Aba.ABASTECER -> TelaEmBreve(R.string.em_breve_abastecer_titulo, R.string.em_breve_abastecer_msg, moldura)
+            Aba.HISTORICO -> TelaEmBreve(R.string.em_breve_historico_titulo, R.string.em_breve_historico_msg, moldura)
+        }
+    }
+}

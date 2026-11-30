@@ -2,10 +2,19 @@ package com.uso.combustivel.dados
 
 import com.uso.combustivel.dominio.Abastecimento
 import com.uso.combustivel.dominio.removerDuplicados
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 
-/** Ponte entre o banco (Room) e o restante do app. Chamadas bloqueantes: use fora da thread principal. */
+/** Ponte entre o banco (Room) e o restante do app. As funções normais são bloqueantes: use fora da thread principal. */
 class Repositorio(private val banco: BancoBordo) {
     private val dao = banco.dao()
+
+    /** Lista "ao vivo" (já com o nome do posto): atualiza sozinha quando o banco muda. */
+    val abastecimentos: Flow<List<Abastecimento>> =
+        combine(dao.observarAbastecimentos(), dao.observarPostos()) { lista, postos ->
+            val nomes = postos.associateBy { it.id }
+            lista.map { it.paraDominio(nomes[it.postoId]?.nome) }
+        }
 
     fun todos(): List<Abastecimento> {
         val postos = dao.postos().associateBy { it.id }

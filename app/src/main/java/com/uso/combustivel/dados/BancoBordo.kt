@@ -8,7 +8,7 @@ import androidx.room.RoomDatabase
 @Database(
     entities = [PostoEntity::class, AbastecimentoEntity::class],
     version = 1,
-    exportSchema = false,
+    exportSchema = true,
 )
 abstract class BancoBordo : RoomDatabase() {
     abstract fun dao(): BordoDao

@@ -4,8 +4,23 @@
 <resources>
     <string name="app_name">Bordo</string>
 
-    <!-- Tela provisória da fase 2 (será substituída na fase 3) -->
-    <string name="provisoria_titulo">Bordo — histórico</string>
+    <!-- Navegação -->
+    <string name="aba_inicio">Início</string>
+    <string name="aba_abastecer">Abastecer</string>
+    <string name="aba_historico">Histórico</string>
+
+    <!-- Telas ainda em construção -->
+    <string name="em_breve_abastecer_titulo">Abastecer</string>
+    <string name="em_breve_abastecer_msg">Em breve você lança seus abastecimentos por aqui.</string>
+    <string name="em_breve_historico_titulo">Histórico</string>
+    <string name="em_breve_historico_msg">Em breve você vê, edita e exclui seus abastecimentos por aqui.</string>
+
+    <!-- Início (provisório: os cartões de indicadores vêm depois) -->
+    <string name="inicio_titulo">Bordo</string>
+    <string name="inicio_media_titulo">Média geral</string>
+    <string name="inicio_unidade_km_l">km/L</string>
+    <string name="inicio_dados_titulo">Seus dados</string>
+    <string name="inicio_dados_msg">Importe o histórico, guarde uma cópia em CSV ou comece do zero.</string>
     <string name="botao_importar">Importar histórico (CSV)</string>
     <string name="botao_exportar">Exportar CSV</string>
     <string name="botao_apagar">Apagar tudo</string>
