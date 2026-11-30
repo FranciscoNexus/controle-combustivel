@@ -46,6 +46,9 @@ class AbastecerViewModel(app: Application) : AndroidViewModel(app) {
     private val _erro = MutableStateFlow<String?>(null)
     val erro: StateFlow<String?> = _erro
 
+    /** Formulário novo que estava em andamento quando o usuário abriu uma edição (volta quando ela acaba). */
+    private var rascunho: EstadoAbastecer? = null
+
     init {
         viewModelScope.launch {
             val primeira = repositorio.abastecimentos.first()
@@ -127,7 +130,10 @@ class AbastecerViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- data e hora ----------
 
     fun definirDataHora(valor: LocalDateTime) {
-        _form.update { semLocalizacao(it).copy(dataHora = valor, dataHoraManual = true) }
+        _form.update { e ->
+            val base = if (e.editandoId != null) e else semLocalizacao(e)
+            base.copy(dataHora = valor, dataHoraManual = true)
+        }
     }
 
     fun usarAgora() {
@@ -158,7 +164,7 @@ class AbastecerViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Ao abrir a tela: só busca se a permissão já foi dada e ainda não houve busca. */
     fun detectarAoEntrar() {
-        if (_form.value.statusLocal == StatusLocal.NENHUM && _form.value.latitude == null) {
+        if (_form.value.editandoId == null && _form.value.statusLocal == StatusLocal.NENHUM && _form.value.latitude == null) {
             detectarLocalizacao()
         }
     }
@@ -197,30 +203,64 @@ class AbastecerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---------- edição ----------
+
+    private fun formularioNovo(lista: List<Abastecimento>): EstadoAbastecer {
+        val sugestao = precoSugerido(lista, null)
+        return if (sugestao.isEmpty()) {
+            EstadoAbastecer()
+        } else {
+            EstadoAbastecer(preco = sugestao, editados = listOf(CampoPreco.PRECO))
+        }
+    }
+
+    /** Abre um abastecimento existente no formulário. O que estava sendo digitado fica guardado. */
+    fun iniciarEdicao(abastecimento: Abastecimento) {
+        val atual = _form.value
+        if (atual.editandoId == null) {
+            rascunho = atual.copy(
+                salvando = false,
+                statusLocal = if (atual.statusLocal == StatusLocal.BUSCANDO) StatusLocal.NENHUM else atual.statusLocal,
+            )
+        }
+        _erro.value = null
+        _form.value = estadoParaEdicao(abastecimento)
+    }
+
+    fun cancelarEdicao() {
+        _form.value = rascunho ?: formularioNovo(historico.value)
+        rascunho = null
+        _erro.value = null
+    }
+
     // ---------- salvar ----------
 
     fun fecharResultado() {
         _resultado.value = null
     }
 
-    fun salvar() {
+    /** Salva um abastecimento novo ou, se estiver editando, as alterações (e então chama [aoConcluirEdicao]). */
+    fun salvar(aoConcluirEdicao: () -> Unit = {}) {
         val agora = LocalDateTime.now()
-        val novo = _form.value.paraAbastecimento(agora) ?: return
-        if (_form.value.salvando) return
+        val atual = _form.value
+        val novo = atual.paraAbastecimento(agora) ?: return
+        if (atual.salvando) return
         _form.update { it.copy(salvando = true) }
         _erro.value = null
         viewModelScope.launch {
             try {
-                val (id, lista) = withContext(Dispatchers.IO) {
-                    val idNovo = repositorio.salvar(novo)
-                    Pair(idNovo, repositorio.todos())
-                }
-                _resultado.value = montarResultado(id, lista)
-                val sugestao = precoSugerido(lista, null)
-                _form.value = if (sugestao.isEmpty()) {
-                    EstadoAbastecer()
+                if (atual.editandoId != null) {
+                    withContext(Dispatchers.IO) { repositorio.atualizar(novo) }
+                    _form.value = rascunho ?: formularioNovo(historico.value)
+                    rascunho = null
+                    aoConcluirEdicao()
                 } else {
-                    EstadoAbastecer(preco = sugestao, editados = listOf(CampoPreco.PRECO))
+                    val (id, lista) = withContext(Dispatchers.IO) {
+                        val idNovo = repositorio.salvar(novo)
+                        Pair(idNovo, repositorio.todos())
+                    }
+                    _resultado.value = montarResultado(id, lista)
+                    _form.value = formularioNovo(lista)
                 }
             } catch (e: Exception) {
                 _erro.value = getApplication<Application>().getString(R.string.abastecer_erro_salvar)

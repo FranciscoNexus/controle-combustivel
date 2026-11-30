@@ -37,6 +37,8 @@ data class EstadoAbastecer(
     val statusLocal: StatusLocal = StatusLocal.NENHUM,
     val pagamento: FormaPagamento? = null,
     val salvando: Boolean = false,
+    /** Preenchido quando a tela está editando um abastecimento que já existe. */
+    val editandoId: Long? = null,
 ) {
     val odometroKm: Int? get() = odometro.toIntOrNull()?.takeIf { it > 0 }
     val litrosMl: Int? get() = Numeros.lerLitrosMl(litros)
@@ -74,8 +76,10 @@ data class EstadoAbastecer(
         val pago = valorCentavos ?: return null
         if (brutoInvalido) return null
         // A localização só vale quando o lançamento é "agora": em outro momento você pode estar em outro lugar.
-        val usaLocal = !dataHoraManual
+        // Na edição, a localização que já estava gravada é mantida.
+        val usaLocal = !dataHoraManual || editandoId != null
         return Abastecimento(
+            id = editandoId ?: 0L,
             dataHora = (if (dataHoraManual) dataHora else agora).withNano(0),
             odometroKm = odo,
             combustivel = comb,
@@ -89,6 +93,28 @@ data class EstadoAbastecer(
             longitude = if (usaLocal) longitude else null,
         )
     }
+}
+
+/** Monta o formulário já preenchido com um abastecimento existente, para editar. */
+fun estadoParaEdicao(a: Abastecimento): EstadoAbastecer {
+    val litrosTexto = Numeros.formatar(a.litrosMl / 1000.0, if (a.litrosMl % 10 == 0) 2 else 3)
+    return EstadoAbastecer(
+        odometro = a.odometroKm.toString(),
+        combustivel = a.combustivel,
+        tanqueCheio = a.tanqueCheio,
+        litros = litrosTexto,
+        valor = Numeros.formatarCentavos(a.valorPagoCentavos),
+        bruto = a.valorBrutoCentavos?.let { Numeros.formatarCentavos(it) } ?: "",
+        editados = listOf(CampoPreco.LITROS, CampoPreco.VALOR),
+        precoAutomatico = false,
+        dataHora = a.dataHora,
+        dataHoraManual = true,
+        posto = a.posto ?: "",
+        latitude = a.latitude,
+        longitude = a.longitude,
+        pagamento = a.formaPagamento,
+        editandoId = a.id,
+    ).recalculado()
 }
 
 enum class TipoResultado { MEDIA, PARCIAL, PONTO_DE_PARTIDA, SEM_MEDIA }

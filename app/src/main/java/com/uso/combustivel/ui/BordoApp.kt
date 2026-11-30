@@ -35,6 +35,7 @@ private enum class Aba(val rotulo: Int, val icone: ImageVector) {
 fun BordoApp() {
     val modelo: BordoViewModel = viewModel()
     val modeloAbastecer: AbastecerViewModel = viewModel()
+    val modeloHistorico: HistoricoViewModel = viewModel()
     val abas = Aba.entries
     var abaAtual by rememberSaveable { mutableIntStateOf(0) }
     val tecladoAberto = WindowInsets.ime.getBottom(LocalDensity.current) > 0
@@ -62,8 +63,19 @@ fun BordoApp() {
         }
         when (abas[abaAtual]) {
             Aba.INICIO -> TelaInicio(modelo, moldura)
-            Aba.ABASTECER -> TelaAbastecer(modeloAbastecer, moldura)
-            Aba.HISTORICO -> TelaEmBreve(R.string.em_breve_historico_titulo, R.string.em_breve_historico_msg, moldura)
+            Aba.ABASTECER -> TelaAbastecer(
+                modelo = modeloAbastecer,
+                aoSairDaEdicao = { abaAtual = Aba.HISTORICO.ordinal },
+                modifier = moldura,
+            )
+            Aba.HISTORICO -> TelaHistorico(
+                modelo = modeloHistorico,
+                aoEditar = { abastecimento ->
+                    modeloAbastecer.iniciarEdicao(abastecimento)
+                    abaAtual = Aba.ABASTECER.ordinal
+                },
+                modifier = moldura,
+            )
         }
     }
 }

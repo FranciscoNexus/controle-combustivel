@@ -72,11 +72,16 @@ private enum class Seletor { NENHUM, DATA, HORA }
 
 /** Tela de lançamento. Nada do que foi digitado é apagado até o abastecimento ser salvo. */
 @Composable
-fun TelaAbastecer(modelo: AbastecerViewModel, modifier: Modifier = Modifier) {
+fun TelaAbastecer(
+    modelo: AbastecerViewModel,
+    aoSairDaEdicao: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val form by modelo.form.collectAsStateWithLifecycle()
     val resultado by modelo.resultado.collectAsStateWithLifecycle()
     val historico by modelo.historico.collectAsStateWithLifecycle()
     val erro by modelo.erro.collectAsStateWithLifecycle()
+    val editando = form.editandoId != null
 
     val contexto = LocalContext.current
     val foco = LocalFocusManager.current
@@ -132,17 +137,19 @@ fun TelaAbastecer(modelo: AbastecerViewModel, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
-            text = stringResource(R.string.abastecer_titulo),
+            text = stringResource(if (editando) R.string.abastecer_titulo_editar else R.string.abastecer_titulo),
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
 
-        resultado?.let { CartaoResultado(it, modelo::fecharResultado) }
+        if (!editando) {
+            resultado?.let { CartaoResultado(it, modelo::fecharResultado) }
+        }
 
         // ---------- Odômetro ----------
         val ultimo = remember(historico) { ordenar(historico).lastOrNull() }
         val dataEfetiva = if (form.dataHoraManual) form.dataHora else LocalDateTime.now()
-        val aviso = form.odometroKm?.let { avisoDeOdometro(historico, it, dataEfetiva) }
+        val aviso = form.odometroKm?.let { avisoDeOdometro(historico, it, dataEfetiva, form.editandoId) }
         Secao(R.string.abastecer_secao_odometro) {
             val apoio = when (aviso) {
                 AvisoOdometro.MENOR_QUE_ANTERIOR -> stringResource(R.string.aviso_odometro_menor)
@@ -273,7 +280,7 @@ fun TelaAbastecer(modelo: AbastecerViewModel, modifier: Modifier = Modifier) {
                 OutlinedButton(onClick = { seletor = Seletor.DATA }) {
                     Text(stringResource(R.string.botao_alterar))
                 }
-                if (form.dataHoraManual) {
+                if (form.dataHoraManual && !editando) {
                     TextButton(onClick = modelo::usarAgora) {
                         Text(stringResource(R.string.botao_usar_agora))
                     }
@@ -283,6 +290,8 @@ fun TelaAbastecer(modelo: AbastecerViewModel, modifier: Modifier = Modifier) {
 
         // ---------- Posto e pagamento ----------
         Secao(R.string.abastecer_secao_posto) {
+            // Na edição o posto e a localização gravados são mantidos: só o nome pode ser mudado.
+            if (!editando) {
             val textoStatus = if (form.dataHoraManual) {
                 R.string.local_data_manual
             } else {
@@ -325,6 +334,7 @@ fun TelaAbastecer(modelo: AbastecerViewModel, modifier: Modifier = Modifier) {
                     ) { Text(stringResource(R.string.botao_descartar_localizacao)) }
                 }
             }
+            }
             OutlinedTextField(
                 value = form.posto,
                 onValueChange = modelo::mudarPosto,
@@ -365,13 +375,29 @@ fun TelaAbastecer(modelo: AbastecerViewModel, modifier: Modifier = Modifier) {
         Button(
             onClick = {
                 foco.clearFocus()
-                modelo.salvar()
+                modelo.salvar(aoSairDaEdicao)
             },
             enabled = form.valido && !form.salvando,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp),
-        ) { Text(stringResource(R.string.botao_salvar_abastecimento)) }
+        ) {
+            Text(
+                stringResource(
+                    if (editando) R.string.botao_salvar_alteracoes else R.string.botao_salvar_abastecimento,
+                ),
+            )
+        }
+        if (editando) {
+            OutlinedButton(
+                onClick = {
+                    foco.clearFocus()
+                    modelo.cancelarEdicao()
+                    aoSairDaEdicao()
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.botao_cancelar_edicao)) }
+        }
     }
 
     when (seletor) {
@@ -442,26 +468,6 @@ private fun CampoDecimal(
         modifier = Modifier.fillMaxWidth(),
     )
 }
-
-@Composable
-private fun nomeDe(combustivel: Combustivel): String = stringResource(
-    when (combustivel) {
-        Combustivel.ETANOL -> R.string.combustivel_etanol
-        Combustivel.GASOLINA_COMUM -> R.string.combustivel_gasolina_comum
-        Combustivel.GASOLINA_ADITIVADA -> R.string.combustivel_gasolina_aditivada
-    },
-)
-
-@Composable
-private fun nomeDe(forma: FormaPagamento): String = stringResource(
-    when (forma) {
-        FormaPagamento.DINHEIRO -> R.string.pagamento_dinheiro
-        FormaPagamento.PIX -> R.string.pagamento_pix
-        FormaPagamento.DEBITO -> R.string.pagamento_debito
-        FormaPagamento.CREDITO -> R.string.pagamento_credito
-        FormaPagamento.OUTRO -> R.string.pagamento_outro
-    },
-)
 
 /** Cartão fixo com o resultado do último abastecimento salvo. Só some quando o usuário fecha. */
 @Composable

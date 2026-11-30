@@ -9,10 +9,6 @@
     <string name="aba_abastecer">Abastecer</string>
     <string name="aba_historico">Histórico</string>
 
-    <!-- Telas ainda em construção -->
-    <string name="em_breve_historico_titulo">Histórico</string>
-    <string name="em_breve_historico_msg">Em breve você vê, edita e exclui seus abastecimentos por aqui.</string>
-
     <!-- Início (provisório: os cartões de indicadores vêm depois) -->
     <string name="inicio_titulo">Bordo</string>
     <string name="inicio_media_titulo">Média geral</string>
@@ -132,4 +128,22 @@
     <string name="resultado_partida">Este é o primeiro tanque cheio: serve de ponto de partida. A média começa no próximo.</string>
     <string name="resultado_sem_media">Não deu para calcular a média deste trecho. Confira o odômetro.</string>
     <string name="resultado_fechar">Fechar</string>
+
+    <!-- Histórico e edição -->
+    <string name="abastecer_titulo_editar">Editar abastecimento</string>
+    <string name="botao_salvar_alteracoes">Salvar alterações</string>
+    <string name="botao_cancelar_edicao">Cancelar edição</string>
+    <string name="historico_titulo">Histórico</string>
+    <string name="historico_contagem">Abastecimentos: %1$d</string>
+    <string name="historico_vazio">Nenhum abastecimento ainda. Lance o primeiro na aba Abastecer ou importe o CSV no Início.</string>
+    <string name="historico_odometro">%1$s km</string>
+    <string name="historico_linha">%1$s · %2$s L · %3$s</string>
+    <string name="historico_preco_litro">%1$s por litro</string>
+    <string name="historico_trecho">Trecho: %1$s km</string>
+    <string name="historico_misto">Houve troca de combustível neste trecho</string>
+    <string name="historico_partida">Ponto de partida (primeiro tanque cheio)</string>
+    <string name="botao_editar">Editar</string>
+    <string name="botao_excluir">Excluir</string>
+    <string name="historico_excluido">Abastecimento excluído</string>
+    <string name="botao_desfazer">Desfazer</string>
 </resources>

@@ -42,23 +42,35 @@ class Repositorio(private val banco: BancoBordo) {
         return resultado
     }
 
+    /** Acha o posto pelo nome (sem diferenciar maiúsculas) ou cria um novo. Nome vazio = sem posto. */
+    private fun idDoPosto(nomeDigitado: String?): Long? {
+        val nome = nomeDigitado?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return dao.postos().firstOrNull { it.nome.equals(nome, ignoreCase = true) }?.id
+            ?: dao.inserirPosto(PostoEntity(nome = nome))
+    }
+
     /**
-     * Salva um abastecimento novo (o posto, se houver, é criado na hora ou reaproveitado pelo nome).
-     * Devolve o id do registro criado.
+     * Salva um abastecimento (o posto, se houver, é criado na hora ou reaproveitado pelo nome).
+     * Com id 0 cria um registro novo; com um id que não existe mais (desfazer uma exclusão) recria o registro
+     * com o mesmo id. Devolve o id do registro salvo.
      */
     fun salvar(abastecimento: Abastecimento): Long {
         var id = 0L
         banco.runInTransaction(Runnable {
-            val nome = abastecimento.posto?.trim()?.takeIf { it.isNotEmpty() }
-            val postoId: Long? = if (nome == null) {
-                null
-            } else {
-                dao.postos().firstOrNull { it.nome.equals(nome, ignoreCase = true) }?.id
-                    ?: dao.inserirPosto(PostoEntity(nome = nome))
-            }
-            id = dao.inserir(abastecimento.paraEntidade(postoId))
+            id = dao.inserir(abastecimento.paraEntidade(idDoPosto(abastecimento.posto)))
         })
         return id
+    }
+
+    /** Grava as alterações de um abastecimento que já existe (pelo id). */
+    fun atualizar(abastecimento: Abastecimento) {
+        banco.runInTransaction(Runnable {
+            dao.atualizar(abastecimento.paraEntidade(idDoPosto(abastecimento.posto)))
+        })
+    }
+
+    fun excluir(id: Long) {
+        dao.excluirPorId(id)
     }
 
     fun apagarTudo() {

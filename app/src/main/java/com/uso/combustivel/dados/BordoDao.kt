@@ -26,6 +26,9 @@ interface BordoDao {
     @Delete
     fun excluir(abastecimento: AbastecimentoEntity)
 
+    @Query("DELETE FROM abastecimentos WHERE id = :id")
+    fun excluirPorId(id: Long)
+
     @Query("DELETE FROM abastecimentos")
     fun apagarAbastecimentos()
 
