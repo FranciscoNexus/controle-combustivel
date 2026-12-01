@@ -41,7 +41,7 @@
     <string name="motivo_tanque">campo tanque_cheio inválido</string>
     <string name="motivo_pagamento">forma de pagamento desconhecida</string>
 
-    <string name="resumo_vazio">Nenhum abastecimento ainda. Importe o histórico em CSV.</string>
+    <string name="resumo_vazio">Nenhum abastecimento ainda. Importe o histórico em CSV pela engrenagem (Configurações).</string>
     <string name="resumo_registros">Abastecimentos: %1$d</string>
     <string name="resumo_gasto">Gasto total: %1$s</string>
     <string name="resumo_litros">Litros: %1$s</string>
@@ -146,4 +146,63 @@
     <string name="botao_excluir">Excluir</string>
     <string name="historico_excluido">Abastecimento excluído</string>
     <string name="botao_desfazer">Desfazer</string>
+
+    <!-- Cabeçalho, Configurações, exclusão e OBD2 -->
+    <string name="aba_obd2">OBD2</string>
+    <string name="obd2_titulo">OBD2</string>
+    <string name="configuracoes_titulo">Configurações</string>
+    <string name="botao_voltar">Voltar</string>
+    <string name="config_versao">Bordo %1$s</string>
+    <string name="config_procurar_atualizacao">Procurar atualização</string>
+    <string name="config_atualizacao_em_breve">Em breve: atualização automática pelas Releases publicadas.</string>
+    <string name="excluir_confirmar_titulo">Excluir este abastecimento?</string>
+    <string name="excluir_confirmar_msg">%1$s · %2$s km · %3$s\n\nVocê poderá desfazer logo após excluir.</string>
+
+    <string name="obd2_intro">Aqui ficará a leitura do carro por OBD2, com um adaptador Bluetooth de baixo consumo (BLE). Recomendado: Vgate iCar Pro. Nada disso está ativo ainda; as áreas abaixo mostram o que virá.</string>
+    <string name="obd2_em_breve">Em breve</string>
+    <string name="obd2_marcador">•  %1$s</string>
+
+    <string name="obd2_conexao_titulo">Conexão</string>
+    <string name="obd2_conexao_desc">Parear e conectar o adaptador no carro.</string>
+    <string name="obd2_item_adaptador">Procurar e parear o adaptador</string>
+    <string name="obd2_item_estado_conexao">Estado da conexão</string>
+    <string name="obd2_item_protocolo">Protocolo do carro detectado</string>
+    <string name="obd2_item_pids">Dados que o carro informa (PIDs suportados)</string>
+
+    <string name="obd2_painel_titulo">Painel ao vivo</string>
+    <string name="obd2_painel_desc">Leituras em tempo real enquanto você dirige.</string>
+    <string name="obd2_item_rpm">Rotação do motor (RPM)</string>
+    <string name="obd2_item_velocidade">Velocidade</string>
+    <string name="obd2_item_temp_motor">Temperatura do líquido de arrefecimento</string>
+    <string name="obd2_item_temp_ar">Temperatura do ar de admissão</string>
+    <string name="obd2_item_carga">Carga do motor</string>
+    <string name="obd2_item_acelerador">Posição do acelerador</string>
+    <string name="obd2_item_bateria">Tensão da bateria</string>
+    <string name="obd2_item_consumo">Consumo instantâneo estimado</string>
+
+    <string name="obd2_diagnostico_titulo">Diagnóstico</string>
+    <string name="obd2_diagnostico_desc">Falhas registradas pela central do motor.</string>
+    <string name="obd2_item_falhas">Falhas armazenadas (códigos DTC)</string>
+    <string name="obd2_item_falhas_pendentes">Falhas pendentes</string>
+    <string name="obd2_item_dados_congelados">Dados congelados no momento da falha</string>
+    <string name="obd2_item_apagar_falhas">Apagar falhas</string>
+
+    <string name="obd2_injecao_titulo">Injeção e emissões</string>
+    <string name="obd2_injecao_desc">Como o motor está queimando o combustível.</string>
+    <string name="obd2_item_lambda">Sonda lambda</string>
+    <string name="obd2_item_ajuste_combustivel">Ajustes de combustível (short e long trim)</string>
+    <string name="obd2_item_prontidao">Prontidão dos monitores de emissões</string>
+    <string name="obd2_item_map_maf">Pressão e fluxo de ar de admissão</string>
+
+    <string name="obd2_info_titulo">Informações do veículo</string>
+    <string name="obd2_info_desc">Identificação do carro e dos módulos.</string>
+    <string name="obd2_item_vin">Chassi (VIN)</string>
+    <string name="obd2_item_ecu">Identificação da central (ECU)</string>
+    <string name="obd2_item_calibracao">Identificação da calibração</string>
+
+    <string name="obd2_viagens_titulo">Viagens</string>
+    <string name="obd2_viagens_desc">Gravar o que o carro mede em cada trajeto.</string>
+    <string name="obd2_item_viagens">Viagens gravadas</string>
+    <string name="obd2_item_consumo_viagem">Consumo por viagem</string>
+    <string name="obd2_item_calibrar_consumo">Calibrar o consumo com os abastecimentos reais</string>
 </resources>

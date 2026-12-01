@@ -1,13 +1,21 @@
 package com.uso.combustivel.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -15,12 +23,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.uso.combustivel.R
 
@@ -28,19 +41,38 @@ private enum class Aba(val rotulo: Int, val icone: ImageVector) {
     INICIO(R.string.aba_inicio, Icons.Filled.Home),
     ABASTECER(R.string.aba_abastecer, Icons.Filled.Add),
     HISTORICO(R.string.aba_historico, Icons.AutoMirrored.Filled.List),
+    OBD2(R.string.aba_obd2, Icons.Filled.Build),
 }
 
-/** Raiz do app: barra de navegação embaixo com as 3 abas. */
+/** Raiz do app: cabeçalho com a engrenagem, as 4 abas embaixo e a tela de Configurações. */
 @Composable
 fun BordoApp() {
     val modelo: BordoViewModel = viewModel()
     val modeloAbastecer: AbastecerViewModel = viewModel()
     val modeloHistorico: HistoricoViewModel = viewModel()
+    val formAbastecer by modeloAbastecer.form.collectAsStateWithLifecycle()
+    val editando = formAbastecer.editandoId != null
     val abas = Aba.entries
     var abaAtual by rememberSaveable { mutableIntStateOf(0) }
+    var mostrandoConfiguracoes by rememberSaveable { mutableStateOf(false) }
     val tecladoAberto = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
+    if (mostrandoConfiguracoes) {
+        TelaConfiguracoes(modelo = modelo, aoVoltar = { mostrandoConfiguracoes = false })
+        return
+    }
+
+    val titulo = stringResource(
+        when (abas[abaAtual]) {
+            Aba.INICIO -> R.string.inicio_titulo
+            Aba.ABASTECER -> if (editando) R.string.abastecer_titulo_editar else R.string.abastecer_titulo
+            Aba.HISTORICO -> R.string.historico_titulo
+            Aba.OBD2 -> R.string.obd2_titulo
+        },
+    )
+
     Scaffold(
+        topBar = { Cabecalho(titulo = titulo, aoAbrirConfiguracoes = { mostrandoConfiguracoes = true }) },
         bottomBar = {
             NavigationBar {
                 abas.forEachIndexed { indice, aba ->
@@ -75,6 +107,35 @@ fun BordoApp() {
                     abaAtual = Aba.ABASTECER.ordinal
                 },
                 modifier = moldura,
+            )
+            Aba.OBD2 -> TelaObd2(moldura)
+        }
+    }
+}
+
+/** Título da aba à esquerda e a engrenagem das Configurações à direita (visível em qualquer aba). */
+@Composable
+private fun Cabecalho(titulo: String, aoAbrirConfiguracoes: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = titulo,
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = aoAbrirConfiguracoes) {
+            Icon(
+                imageVector = Icons.Filled.Settings,
+                contentDescription = stringResource(R.string.configuracoes_titulo),
             )
         }
     }

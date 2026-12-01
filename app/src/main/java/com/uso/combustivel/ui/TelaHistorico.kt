@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -22,7 +23,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -43,6 +46,7 @@ fun TelaHistorico(
     val avisos = remember { SnackbarHostState() }
     val textoExcluido = stringResource(R.string.historico_excluido)
     val textoDesfazer = stringResource(R.string.botao_desfazer)
+    var aExcluir by remember { mutableStateOf<Abastecimento?>(null) }
 
     LaunchedEffect(excluido) {
         val apagado = excluido
@@ -57,19 +61,38 @@ fun TelaHistorico(
         }
     }
 
+    aExcluir?.let { alvo ->
+        AlertDialog(
+            onDismissRequest = { aExcluir = null },
+            title = { Text(stringResource(R.string.excluir_confirmar_titulo)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.excluir_confirmar_msg,
+                        Formatacao.dataHora(alvo.dataHora),
+                        Formatacao.inteiro(alvo.odometroKm),
+                        Formatacao.moeda(alvo.valorPagoCentavos),
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    aExcluir = null
+                    modelo.excluir(alvo)
+                }) { Text(stringResource(R.string.botao_excluir), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { aExcluir = null }) { Text(stringResource(R.string.cancelar)) }
+            },
+        )
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
-                Text(
-                    text = stringResource(R.string.historico_titulo),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
             val lista = itens
             if (lista != null) {
                 if (lista.isEmpty()) {
@@ -92,7 +115,7 @@ fun TelaHistorico(
                         CartaoAbastecimento(
                             item = linha,
                             aoEditar = { aoEditar(linha.abastecimento) },
-                            aoExcluir = { modelo.excluir(linha.abastecimento) },
+                            aoExcluir = { aExcluir = linha.abastecimento },
                         )
                     }
                 }

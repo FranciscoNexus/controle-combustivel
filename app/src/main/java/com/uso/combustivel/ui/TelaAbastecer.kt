@@ -136,12 +136,6 @@ fun TelaAbastecer(
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(
-            text = stringResource(if (editando) R.string.abastecer_titulo_editar else R.string.abastecer_titulo),
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-
         if (!editando) {
             resultado?.let { CartaoResultado(it, modelo::fecharResultado) }
         }
