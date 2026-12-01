@@ -14,6 +14,10 @@ object Formatacao {
 
     fun decimal(valor: Double): String = String.format(ptBR, "%.2f", valor)
 
+    fun umaCasa(valor: Double): String = String.format(ptBR, "%.1f", valor)
+
+    fun arredondado(valor: Double): String = String.format(ptBR, "%,d", Math.round(valor))
+
     fun inteiro(valor: Int): String = String.format(ptBR, "%,d", valor)
 
     private val formatoDataHora: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", ptBR)

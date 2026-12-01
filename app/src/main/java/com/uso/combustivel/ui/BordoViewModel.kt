@@ -9,7 +9,9 @@ import com.uso.combustivel.dados.BancoBordo
 import com.uso.combustivel.dados.Repositorio
 import com.uso.combustivel.dominio.Csv
 import com.uso.combustivel.dominio.MotivoErro
+import com.uso.combustivel.dominio.Indicadores
 import com.uso.combustivel.dominio.Resumo
+import com.uso.combustivel.dominio.calcularIndicadores
 import com.uso.combustivel.dominio.resumir
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +22,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
+
+/** Tudo o que a tela Início mostra. */
+class PainelInicio(val resumo: Resumo, val indicadores: Indicadores)
 
 /**
  * Guarda o estado do app fora das telas: girar o celular ou trocar de aba não apaga nada.
@@ -29,9 +35,12 @@ class BordoViewModel(app: Application) : AndroidViewModel(app) {
 
     private val repositorio = Repositorio(BancoBordo.obter(app))
 
-    /** Resumo geral. Fica nulo só até o banco responder pela primeira vez. */
-    val resumo: StateFlow<Resumo?> = repositorio.abastecimentos
-        .map { resumir(it) }
+    /** Resumo geral e indicadores. Fica nulo só até o banco responder pela primeira vez. */
+    val painel: StateFlow<PainelInicio?> = repositorio.abastecimentos
+        .map {
+            val resumo = resumir(it)
+            PainelInicio(resumo, calcularIndicadores(it, resumo.trechos, LocalDate.now()))
+        }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

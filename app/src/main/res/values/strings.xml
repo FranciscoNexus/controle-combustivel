@@ -205,4 +205,41 @@
     <string name="obd2_item_viagens">Viagens gravadas</string>
     <string name="obd2_item_consumo_viagem">Consumo por viagem</string>
     <string name="obd2_item_calibrar_consumo">Calibrar o consumo com os abastecimentos reais</string>
+
+    <!-- Início (3D) -->
+    <string name="inicio_card_custo_total">Gasto total</string>
+    <string name="inicio_card_custo_total_det">%1$d abastecimentos</string>
+    <string name="inicio_card_mes">Gasto no mês</string>
+    <string name="inicio_card_mes_det">Projeção: %1$s</string>
+    <string name="inicio_card_custo_km">Custo por km</string>
+    <string name="inicio_card_custo_dia">Custo por dia</string>
+    <string name="inicio_card_preco_litro">Preço médio por litro</string>
+    <string name="inicio_card_litros">Litros por abastecimento</string>
+    <string name="inicio_card_litros_valor">%1$s L</string>
+    <string name="inicio_card_autonomia">Autonomia por tanque</string>
+    <string name="inicio_card_autonomia_valor">%1$s km</string>
+    <string name="inicio_card_frequencia">Frequência</string>
+    <string name="inicio_card_frequencia_valor">%1$s dias</string>
+    <string name="inicio_card_frequencia_det">entre abastecimentos</string>
+    <string name="inicio_grafico_titulo">Gasto por mês</string>
+    <string name="inicio_grafico_dica">Últimos 12 meses. Toque em uma barra para ver o valor.</string>
+    <string name="inicio_grafico_selecionado">%1$s/%2$d: %3$s</string>
+    <string name="inicio_combustivel_titulo">Média por combustível</string>
+    <string name="inicio_extremos_titulo">Melhor e pior</string>
+    <string name="inicio_extremos_media">Média: de %1$s a %2$s km/L</string>
+    <string name="inicio_extremos_preco">Preço por litro: de %1$s a %2$s</string>
+    <string-array name="meses_abreviados">
+        <item>jan</item>
+        <item>fev</item>
+        <item>mar</item>
+        <item>abr</item>
+        <item>mai</item>
+        <item>jun</item>
+        <item>jul</item>
+        <item>ago</item>
+        <item>set</item>
+        <item>out</item>
+        <item>nov</item>
+        <item>dez</item>
+    </string-array>
 </resources>
