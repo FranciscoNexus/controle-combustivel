@@ -266,7 +266,6 @@
 
     <!-- Widget -->
     <string name="widget_nome">Bordo</string>
-    <string name="widget_descricao">Média geral e gasto do mês. Toque para abastecer.</string>
     <string name="widget_toque">Toque para abastecer</string>
     <string name="widget_sem_dados">Sem abastecimentos ainda</string>
 
