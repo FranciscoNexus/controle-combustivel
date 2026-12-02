@@ -25,6 +25,16 @@
             </intent-filter>
         </activity>
 
+        <!-- Tela que abre ao adicionar (ou reconfigurar) o widget: escolhe o que ele mostra. -->
+        <activity
+            android:name=".widget.ConfigurarWidgetActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Bordo">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <!-- Widget da tela inicial: média geral e gasto do mês; tocar abre a aba Abastecer. -->
         <receiver
             android:name=".widget.BordoWidgetReceiver"

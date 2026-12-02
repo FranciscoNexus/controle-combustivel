@@ -28,6 +28,10 @@ object Formatacao {
 
     fun data(valor: LocalDateTime): String = formatoData.format(valor)
 
+    private val formatoDiaMes: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM", ptBR)
+
+    fun diaMes(valor: LocalDateTime): String = formatoDiaMes.format(valor)
+
     /** 0,733 vira "73,3%". */
     fun percentual(fracao: Double): String = String.format(ptBR, "%.1f%%", fracao * 100.0)
 

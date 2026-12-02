@@ -267,8 +267,43 @@
     <!-- Widget -->
     <string name="widget_nome">Bordo</string>
     <string name="widget_descricao">Média geral e gasto do mês. Toque para abastecer.</string>
-    <string name="widget_media_titulo">Média geral</string>
-    <string name="widget_gasto_mes">Gasto no mês: %1$s</string>
     <string name="widget_toque">Toque para abastecer</string>
     <string name="widget_sem_dados">Sem abastecimentos ainda</string>
+
+    <!-- Widget: configuração e linhas -->
+    <string name="widget_descricao">Escolha o que mostrar: médias, combustível, gasto do mês e mais. Toque para abastecer.</string>
+    <string name="widget_config_titulo">Configurar widget</string>
+    <string name="widget_config_dica">Marque o que o widget vai mostrar. O primeiro marcado da lista aparece em destaque; se você aumentar o widget, cabem mais itens.</string>
+    <string name="widget_config_salvar">Salvar</string>
+    <string name="widget_op_media_geral">Média geral</string>
+    <string name="widget_op_media_geral_desc">km/L de todo o histórico</string>
+    <string name="widget_op_media_ultimo">Média do último abastecimento</string>
+    <string name="widget_op_media_ultimo_desc">km/L do último trecho fechado (tanque cheio), com a data</string>
+    <string name="widget_op_combustivel">Combustível do último abastecimento</string>
+    <string name="widget_op_combustivel_desc">Etanol, gasolina comum ou aditivada, com a data</string>
+    <string name="widget_op_gasto_mes">Gasto no mês</string>
+    <string name="widget_op_gasto_mes_desc">Total pago neste mês</string>
+    <string name="widget_op_projecao">Projeção do mês</string>
+    <string name="widget_op_projecao_desc">Quanto o mês fecha no ritmo atual</string>
+    <string name="widget_op_preco">Preço por litro do último abastecimento</string>
+    <string name="widget_op_preco_desc">Já com o desconto</string>
+    <string name="widget_op_ultimo">Último abastecimento</string>
+    <string name="widget_op_ultimo_desc">Litros e valor pago, com a data</string>
+    <string name="widget_op_custo_km">Custo por km</string>
+    <string name="widget_op_custo_km_desc">Média de todo o histórico</string>
+    <string name="widget_op_autonomia">Autonomia por tanque</string>
+    <string name="widget_op_autonomia_desc">Km rodados por tanque, em média</string>
+    <string name="widget_r_media_geral">Média geral</string>
+    <string name="widget_r_media_ultimo">Último trecho</string>
+    <string name="widget_r_combustivel">Combustível</string>
+    <string name="widget_r_gasto_mes">Gasto no mês</string>
+    <string name="widget_r_projecao">Projeção do mês</string>
+    <string name="widget_r_preco">Preço por litro</string>
+    <string name="widget_r_ultimo">Último abastecimento</string>
+    <string name="widget_r_custo_km">Custo por km</string>
+    <string name="widget_r_autonomia">Autonomia por tanque</string>
+    <string name="widget_valor_ultimo">%1$s · %2$s</string>
+    <string name="widget_linha">%1$s: %2$s</string>
+    <string name="widget_linha_data">%1$s: %2$s · %3$s</string>
+    <string name="widget_titulo_data">%1$s · %2$s</string>
 </resources>
