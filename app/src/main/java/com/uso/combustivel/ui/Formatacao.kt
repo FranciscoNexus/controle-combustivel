@@ -24,5 +24,12 @@ object Formatacao {
 
     fun dataHora(valor: LocalDateTime): String = formatoDataHora.format(valor)
 
+    private val formatoData: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy", ptBR)
+
+    fun data(valor: LocalDateTime): String = formatoData.format(valor)
+
+    /** 0,733 vira "73,3%". */
+    fun percentual(fracao: Double): String = String.format(ptBR, "%.1f%%", fracao * 100.0)
+
     fun litros(ml: Long): String = String.format(ptBR, "%,.2f L", ml / 1000.0)
 }

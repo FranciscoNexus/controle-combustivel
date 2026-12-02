@@ -10,9 +10,13 @@ import com.uso.combustivel.dados.Repositorio
 import com.uso.combustivel.dominio.Csv
 import com.uso.combustivel.dominio.MotivoErro
 import com.uso.combustivel.dominio.Indicadores
+import com.uso.combustivel.dominio.PontoMedia
+import com.uso.combustivel.dominio.UltimosPrecos
 import com.uso.combustivel.dominio.Resumo
 import com.uso.combustivel.dominio.calcularIndicadores
+import com.uso.combustivel.dominio.pontosDeMedia
 import com.uso.combustivel.dominio.resumir
+import com.uso.combustivel.dominio.ultimosPrecos
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,7 +29,12 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 /** Tudo o que a tela Início mostra. */
-class PainelInicio(val resumo: Resumo, val indicadores: Indicadores)
+class PainelInicio(
+    val resumo: Resumo,
+    val indicadores: Indicadores,
+    val pontosKmL: List<PontoMedia>,
+    val precos: UltimosPrecos,
+)
 
 /**
  * Guarda o estado do app fora das telas: girar o celular ou trocar de aba não apaga nada.
@@ -39,7 +48,12 @@ class BordoViewModel(app: Application) : AndroidViewModel(app) {
     val painel: StateFlow<PainelInicio?> = repositorio.abastecimentos
         .map {
             val resumo = resumir(it)
-            PainelInicio(resumo, calcularIndicadores(it, resumo.trechos, LocalDate.now()))
+            PainelInicio(
+                resumo = resumo,
+                indicadores = calcularIndicadores(it, resumo.trechos, LocalDate.now()),
+                pontosKmL = pontosDeMedia(resumo.trechos),
+                precos = ultimosPrecos(it),
+            )
         }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

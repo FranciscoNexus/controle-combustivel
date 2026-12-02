@@ -242,4 +242,25 @@
         <item>nov</item>
         <item>dez</item>
     </string-array>
+
+    <!-- Fase 5: gráfico de km/L e comparador -->
+    <string name="inicio_kml_titulo">Média por trecho</string>
+    <string name="inicio_kml_valor">%1$s km/L</string>
+    <string name="inicio_kml_detalhe">%1$s · %2$s · %3$s km rodados</string>
+    <string name="inicio_kml_misto">Troca de combustível</string>
+    <string name="inicio_kml_dica">Cada ponto é um trecho entre tanques cheios. Toque ou arraste para ver os detalhes. A linha tracejada é a média geral.</string>
+    <string name="inicio_comp_titulo">Etanol × gasolina</string>
+    <string name="inicio_comp_prefixo">R$</string>
+    <string name="inicio_comp_dica">Digite o preço por litro dos dois combustíveis para comparar.</string>
+    <string name="inicio_comp_veredito_etanol">Etanol compensa</string>
+    <string name="inicio_comp_veredito_gasolina">Gasolina compensa</string>
+    <string name="inicio_comp_veredito_empate">Empate: tanto faz</string>
+    <string name="inicio_comp_custo_km">%1$s: %2$s por km (%3$s km/L)</string>
+    <string name="inicio_comp_favor_etanol">do etanol</string>
+    <string name="inicio_comp_favor_gasolina">da gasolina</string>
+    <string name="inicio_comp_diferenca">Diferença: %1$s a cada 100 km a favor %2$s.</string>
+    <string name="inicio_comp_equilibrio_carro">No seu carro, o etanol compensa até %1$s do preço da gasolina. Hoje está em %2$s.</string>
+    <string name="inicio_comp_equilibrio_regra">Faltam as médias dos dois combustíveis, então vale a regra dos %1$d%%. Hoje o etanol está em %2$s do preço da gasolina.</string>
+    <string name="inicio_comp_regra70_sim">Pela regra dos %1$d%%, o etanol compensa.</string>
+    <string name="inicio_comp_regra70_nao">Pela regra dos %1$d%%, o etanol não compensa.</string>
 </resources>

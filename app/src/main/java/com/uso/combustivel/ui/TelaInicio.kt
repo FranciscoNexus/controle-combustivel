@@ -59,7 +59,9 @@ fun TelaInicio(modelo: BordoViewModel, modifier: Modifier = Modifier) {
                 CartaoDestaque(p.resumo)
                 GradeDeIndicadores(listaDeIndicadores(p.resumo, p.indicadores))
                 GraficoGastoMensal(p.indicadores.gastoPorMes)
+                GraficoKmL(p.pontosKmL, p.resumo.mediaKmL)
                 if (p.resumo.porFamilia.isNotEmpty()) CartaoPorCombustivel(p.resumo)
+                CartaoComparador(p.resumo, p.precos)
                 CartaoExtremos(p.indicadores)
             }
         }
