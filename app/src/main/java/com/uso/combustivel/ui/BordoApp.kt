@@ -21,6 +21,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.uso.combustivel.MainActivity
 import com.uso.combustivel.R
 
 private enum class Aba(val rotulo: Int, val icone: ImageVector) {
@@ -46,7 +48,7 @@ private enum class Aba(val rotulo: Int, val icone: ImageVector) {
 
 /** Raiz do app: cabeçalho com a engrenagem, as 4 abas embaixo e a tela de Configurações. */
 @Composable
-fun BordoApp() {
+fun BordoApp(abaPedida: String? = null, aoAtenderPedido: () -> Unit = {}) {
     val modelo: BordoViewModel = viewModel()
     val modeloAbastecer: AbastecerViewModel = viewModel()
     val modeloHistorico: HistoricoViewModel = viewModel()
@@ -56,6 +58,15 @@ fun BordoApp() {
     var abaAtual by rememberSaveable { mutableIntStateOf(0) }
     var mostrandoConfiguracoes by rememberSaveable { mutableStateOf(false) }
     val tecladoAberto = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
+    // Pedido de quem abriu o app (o widget abre direto na aba Abastecer).
+    LaunchedEffect(abaPedida) {
+        if (abaPedida == MainActivity.ABRIR_ABASTECER) {
+            abaAtual = Aba.ABASTECER.ordinal
+            mostrandoConfiguracoes = false
+        }
+        if (abaPedida != null) aoAtenderPedido()
+    }
 
     if (mostrandoConfiguracoes) {
         TelaConfiguracoes(modelo = modelo, aoVoltar = { mostrandoConfiguracoes = false })

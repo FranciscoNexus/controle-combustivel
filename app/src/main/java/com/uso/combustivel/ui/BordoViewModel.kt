@@ -5,8 +5,10 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.uso.combustivel.R
+import com.uso.combustivel.widget.BordoWidget
 import com.uso.combustivel.dados.BancoBordo
 import com.uso.combustivel.dados.Repositorio
+import androidx.glance.appwidget.updateAll
 import com.uso.combustivel.dominio.Csv
 import com.uso.combustivel.dominio.MotivoErro
 import com.uso.combustivel.dominio.Indicadores
@@ -17,6 +19,7 @@ import com.uso.combustivel.dominio.calcularIndicadores
 import com.uso.combustivel.dominio.pontosDeMedia
 import com.uso.combustivel.dominio.resumir
 import com.uso.combustivel.dominio.ultimosPrecos
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -57,6 +60,21 @@ class BordoViewModel(app: Application) : AndroidViewModel(app) {
         }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    init {
+        // Sempre que o banco muda (salvar, editar, excluir, importar, apagar), o widget acompanha.
+        viewModelScope.launch {
+            repositorio.abastecimentos.collect {
+                try {
+                    BordoWidget().updateAll(app)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Sem widget na tela ou falha ao atualizar: não atrapalha o app.
+                }
+            }
+        }
+    }
 
     private val _status = MutableStateFlow<String?>(null)
 

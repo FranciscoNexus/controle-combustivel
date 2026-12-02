@@ -263,4 +263,12 @@
     <string name="inicio_comp_equilibrio_regra">Faltam as médias dos dois combustíveis, então vale a regra dos %1$d%%. Hoje o etanol está em %2$s do preço da gasolina.</string>
     <string name="inicio_comp_regra70_sim">Pela regra dos %1$d%%, o etanol compensa.</string>
     <string name="inicio_comp_regra70_nao">Pela regra dos %1$d%%, o etanol não compensa.</string>
+
+    <!-- Widget -->
+    <string name="widget_nome">Bordo</string>
+    <string name="widget_descricao">Média geral e gasto do mês. Toque para abastecer.</string>
+    <string name="widget_media_titulo">Média geral</string>
+    <string name="widget_gasto_mes">Gasto no mês: %1$s</string>
+    <string name="widget_toque">Toque para abastecer</string>
+    <string name="widget_sem_dados">Sem abastecimentos ainda</string>
 </resources>

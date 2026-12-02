@@ -77,6 +77,10 @@ dependencies {
     // Só para o aviso do sistema "Ativar localização?" (grátis). A leitura do GPS continua nativa.
     implementation("com.google.android.gms:play-services-location:21.3.0")
 
+    // Widget da tela inicial (Jetpack Glance)
+    implementation("androidx.glance:glance-appwidget:1.1.1")
+    implementation("androidx.glance:glance-material3:1.1.1")
+
     // Banco de dados local (Room), com o processador de anotações via KSP
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")

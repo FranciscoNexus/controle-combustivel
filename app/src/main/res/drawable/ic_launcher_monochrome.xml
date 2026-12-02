@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone monocromático (ícones temáticos do Android 13+): bomba de combustível com uma folha. Só a transparência importa; o sistema pinta. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Corpo da bomba, com o visor e a ranhura vazados -->
+    <path
+        android:fillColor="#000000"
+        android:fillType="evenOdd"
+        android:pathData="M50,30 H64 A4,4 0 0 1 68,34 V74 H46 V34 A4,4 0 0 1 50,30 Z M50,35 H64 V47 H50 Z M51,51 H63 V53.5 H51 Z" />
+
+    <!-- Base -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M43,74 H71 V78 H43 Z" />
+
+    <!-- Bico -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M68,36 L77,31 Q80,30 81.5,33 L83,36 V54 H78.5 V40 L75,38.5 L68,42 Z" />
+
+    <!-- Mangueira -->
+    <path
+        android:pathData="M80.8,54 V64 Q80.8,72 71,72"
+        android:strokeColor="#000000"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.4" />
+
+    <!-- Folha, com a nervura vazada -->
+    <path
+        android:fillColor="#000000"
+        android:fillType="evenOdd"
+        android:pathData="M42,76 C30,72 22,52 28,32 C38,36 46,52 42,76 Z M40.5,70 C34,60 31,48 29.5,37 L30.5,36.5 C32.5,48 35.5,60 41.5,71 Z" />
+</vector>
