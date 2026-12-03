@@ -7,7 +7,11 @@ import com.uso.combustivel.dominio.FormaPagamento
 import com.uso.combustivel.dominio.Numeros
 import com.uso.combustivel.dominio.ValoresDigitados
 import com.uso.combustivel.dominio.completarTres
+import com.uso.combustivel.dominio.registrarEdicao
+import com.uso.combustivel.dominio.CupomLido
+import java.time.Duration
 import java.time.LocalDateTime
+import kotlin.math.abs
 
 enum class StatusLocal {
     NENHUM, BUSCANDO, RECONHECIDO, NOVO, SEM_PERMISSAO, DESLIGADO, FALHOU, IMPRECISO
@@ -39,6 +43,8 @@ data class EstadoAbastecer(
     val salvando: Boolean = false,
     /** Preenchido quando a tela está editando um abastecimento que já existe. */
     val editandoId: Long? = null,
+    /** CNPJ (14 dígitos) do posto do cupom lido; ao salvar, fica ligado ao nome do posto. */
+    val cnpjPosto: String? = null,
 ) {
     val odometroKm: Int? get() = odometro.toIntOrNull()?.takeIf { it > 0 }
     val litrosMl: Int? get() = Numeros.lerLitrosMl(litros)
@@ -93,6 +99,60 @@ data class EstadoAbastecer(
             longitude = if (usaLocal) longitude else null,
         )
     }
+}
+
+/** Tira a localização do formulário (e o nome do posto, se ele veio do reconhecimento por localização). */
+fun EstadoAbastecer.semLocalizacao(): EstadoAbastecer = copy(
+    latitude = null,
+    longitude = null,
+    statusLocal = StatusLocal.NENHUM,
+    posto = if (postoReconhecido) "" else posto,
+    postoReconhecido = false,
+)
+
+/** Uma data de cupom até este tempo da hora de agora conta como "agora" (a data automática e a localização ficam). */
+const val MINUTOS_DE_CUPOM_DE_AGORA = 30L
+
+/**
+ * Preenche o formulário com o que foi lido do cupom. Litros e valor pago definem o preço por litro efetivo.
+ * O odômetro e o tanque cheio/parcial continuam com o usuário. [nomePosto] é o posto já ligado ao CNPJ do cupom.
+ */
+fun EstadoAbastecer.comCupom(c: CupomLido, agora: LocalDateTime, nomePosto: String?): EstadoAbastecer {
+    var e = this
+    c.combustivel?.let { e = e.copy(combustivel = it) }
+
+    val litros = c.litrosMl
+    val pago = c.pagoCentavos
+    if (litros != null) e = e.copy(litros = Numeros.formatar(litros / 1000.0, if (litros % 10 == 0) 2 else 3))
+    if (pago != null) e = e.copy(valor = Numeros.formatarCentavos(pago))
+    e = when {
+        litros != null && pago != null ->
+            e.copy(preco = "", editados = listOf(CampoPreco.LITROS, CampoPreco.VALOR), precoAutomatico = false).recalculado()
+        litros != null -> e.copy(editados = registrarEdicao(e.editados, CampoPreco.LITROS)).recalculado()
+        pago != null -> e.copy(editados = registrarEdicao(e.editados, CampoPreco.VALOR)).recalculado()
+        else -> e
+    }
+
+    // Valor sem desconto só quando o cupom mostra um desconto de verdade.
+    val total = c.totalCentavos
+    if (total != null) {
+        val temDesconto = (c.descontoCentavos ?: 0L) > 0L
+        e = e.copy(bruto = if (temDesconto) Numeros.formatarCentavos(total) else "")
+    }
+
+    val dataCupom = c.dataHora
+    if (dataCupom != null) {
+        e = if (abs(Duration.between(dataCupom, agora).toMinutes()) <= MINUTOS_DE_CUPOM_DE_AGORA) {
+            e.copy(dataHoraManual = false)
+        } else {
+            (if (e.editandoId != null) e else e.semLocalizacao()).copy(dataHora = dataCupom, dataHoraManual = true)
+        }
+    }
+
+    if (nomePosto != null) e = e.copy(posto = nomePosto, postoReconhecido = false)
+    if (c.cnpj != null) e = e.copy(cnpjPosto = c.cnpj)
+    c.formaPagamento?.let { e = e.copy(pagamento = it) }
+    return e
 }
 
 /** Monta o formulário já preenchido com um abastecimento existente, para editar. */

@@ -32,6 +32,11 @@ object Formatacao {
 
     fun diaMes(valor: LocalDateTime): String = formatoDiaMes.format(valor)
 
+    /** 29404716000217 vira "29.404.716/0002-17". */
+    fun cnpj(digitos: String): String =
+        if (digitos.length != 14) digitos
+        else "${digitos.substring(0, 2)}.${digitos.substring(2, 5)}.${digitos.substring(5, 8)}/${digitos.substring(8, 12)}-${digitos.substring(12)}"
+
     /** 0,733 vira "73,3%". */
     fun percentual(fracao: Double): String = String.format(ptBR, "%.1f%%", fracao * 100.0)
 

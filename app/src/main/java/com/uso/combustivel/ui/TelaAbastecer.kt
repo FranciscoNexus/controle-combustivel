@@ -138,6 +138,7 @@ fun TelaAbastecer(
     ) {
         if (!editando) {
             resultado?.let { CartaoResultado(it, modelo::fecharResultado) }
+            BlocoCupom(modelo)
         }
 
         // ---------- Odômetro ----------

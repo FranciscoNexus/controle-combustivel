@@ -41,6 +41,9 @@ interface BordoDao {
     @Insert
     fun inserirPosto(posto: PostoEntity): Long
 
+    @Query("UPDATE postos SET cnpj = :cnpj WHERE id = :id")
+    fun definirCnpjDoPosto(id: Long, cnpj: String)
+
     @Query("DELETE FROM postos")
     fun apagarPostos()
 }

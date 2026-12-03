@@ -77,6 +77,12 @@ dependencies {
     // Só para o aviso do sistema "Ativar localização?" (grátis). A leitura do GPS continua nativa.
     implementation("com.google.android.gms:play-services-location:21.3.0")
 
+    // Leitura de cupom: escaneador de documentos, OCR e QR code (ML Kit; o OCR e o QR rodam no próprio celular)
+    implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
+
     // Widget da tela inicial (Jetpack Glance)
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("androidx.glance:glance-material3:1.1.1")

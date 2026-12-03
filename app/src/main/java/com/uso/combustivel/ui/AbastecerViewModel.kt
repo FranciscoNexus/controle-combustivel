@@ -1,6 +1,7 @@
 package com.uso.combustivel.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.uso.combustivel.R
@@ -9,12 +10,16 @@ import com.uso.combustivel.dados.Repositorio
 import com.uso.combustivel.dominio.Abastecimento
 import com.uso.combustivel.dominio.CampoPreco
 import com.uso.combustivel.dominio.Combustivel
+import com.uso.combustivel.dominio.Cupom
 import com.uso.combustivel.dominio.FormaPagamento
 import com.uso.combustivel.dominio.Numeros
+import com.uso.combustivel.dominio.PostosConhecidos
 import com.uso.combustivel.dominio.calcularTrechos
+import com.uso.combustivel.dominio.interpretarCupom
 import com.uso.combustivel.dominio.ordenar
 import com.uso.combustivel.dominio.postoPorLocalizacao
 import com.uso.combustivel.dominio.registrarEdicao
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -45,6 +50,11 @@ class AbastecerViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _erro = MutableStateFlow<String?>(null)
     val erro: StateFlow<String?> = _erro
+
+    private val _cupom = MutableStateFlow<EstadoCupom>(EstadoCupom.Nenhum)
+
+    /** Leitura do cupom pela câmera: o que foi lido e o que foi preenchido no formulário. */
+    val cupom: StateFlow<EstadoCupom> = _cupom
 
     /** Formulário novo que estava em andamento quando o usuário abriu uma edição (volta quando ela acaba). */
     private var rascunho: EstadoAbastecer? = null
@@ -131,7 +141,7 @@ class AbastecerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun definirDataHora(valor: LocalDateTime) {
         _form.update { e ->
-            val base = if (e.editandoId != null) e else semLocalizacao(e)
+            val base = if (e.editandoId != null) e else e.semLocalizacao()
             base.copy(dataHora = valor, dataHoraManual = true)
         }
     }
@@ -142,16 +152,8 @@ class AbastecerViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- localização ----------
 
-    private fun semLocalizacao(e: EstadoAbastecer): EstadoAbastecer = e.copy(
-        latitude = null,
-        longitude = null,
-        statusLocal = StatusLocal.NENHUM,
-        posto = if (e.postoReconhecido) "" else e.posto,
-        postoReconhecido = false,
-    )
-
     fun descartarLocalizacao() {
-        _form.update { semLocalizacao(it) }
+        _form.update { it.semLocalizacao() }
     }
 
     fun localizacaoDesligada() {
@@ -201,6 +203,50 @@ class AbastecerViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
+    }
+
+    // ---------- cupom ----------
+
+    /** Lê a foto do cupom e preenche o formulário (o usuário confere e salva; nada é salvo sozinho). */
+    fun lerCupom(imagem: Uri) {
+        if (_cupom.value is EstadoCupom.Lendo || _form.value.editandoId != null) return
+        _cupom.value = EstadoCupom.Lendo
+        viewModelScope.launch {
+            try {
+                val leitura = LeitorDeCupom.ler(getApplication(), imagem)
+                // Duas leituras do mesmo texto (colunas juntas e ordem original): fica a que achou mais coisas.
+                val cupom = listOf(leitura.texto, leitura.bruto).distinct()
+                    .map { interpretarCupom(it, leitura.qr) }
+                    .maxByOrNull { it.pontuacao }
+                    ?: interpretarCupom("", leitura.qr)
+                val nomePosto = cupom.cnpj?.let { cnpj ->
+                    withContext(Dispatchers.IO) { repositorio.nomeDoPostoPorCnpj(cnpj) } ?: PostosConhecidos.porCnpj[cnpj]
+                }
+                val agora = LocalDateTime.now()
+                val antes = _form.value
+                val depois = antes.comCupom(cupom, agora, nomePosto)
+                _form.value = depois
+                val texto = Cupom.ocultarCpf(leitura.texto) + "\n\n--- ordem original ---\n" + Cupom.ocultarCpf(leitura.bruto)
+                _cupom.value = EstadoCupom.Lido(
+                    cupom = cupom,
+                    nomePosto = nomePosto,
+                    dataManual = cupom.dataHora != null && depois.dataHoraManual,
+                    textoLido = texto,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _cupom.value = EstadoCupom.Falhou(getApplication<Application>().getString(R.string.cupom_erro_leitura))
+            }
+        }
+    }
+
+    fun falhaNoEscaneador() {
+        _cupom.value = EstadoCupom.Falhou(getApplication<Application>().getString(R.string.cupom_erro_escaneador))
+    }
+
+    fun fecharCupom() {
+        _cupom.value = EstadoCupom.Nenhum
     }
 
     // ---------- edição ----------
@@ -256,11 +302,12 @@ class AbastecerViewModel(app: Application) : AndroidViewModel(app) {
                     aoConcluirEdicao()
                 } else {
                     val (id, lista) = withContext(Dispatchers.IO) {
-                        val idNovo = repositorio.salvar(novo)
+                        val idNovo = repositorio.salvar(novo, atual.cnpjPosto)
                         Pair(idNovo, repositorio.todos())
                     }
                     _resultado.value = montarResultado(id, lista)
                     _form.value = formularioNovo(lista)
+                    _cupom.value = EstadoCupom.Nenhum
                 }
             } catch (e: Exception) {
                 _erro.value = getApplication<Application>().getString(R.string.abastecer_erro_salvar)

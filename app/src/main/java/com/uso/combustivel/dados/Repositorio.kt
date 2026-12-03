@@ -43,21 +43,29 @@ class Repositorio(private val banco: BancoBordo) {
     }
 
     /** Acha o posto pelo nome (sem diferenciar maiúsculas) ou cria um novo. Nome vazio = sem posto. */
-    private fun idDoPosto(nomeDigitado: String?): Long? {
+    private fun idDoPosto(nomeDigitado: String?, cnpj: String? = null): Long? {
         val nome = nomeDigitado?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        return dao.postos().firstOrNull { it.nome.equals(nome, ignoreCase = true) }?.id
-            ?: dao.inserirPosto(PostoEntity(nome = nome))
+        val existente = dao.postos().firstOrNull { it.nome.equals(nome, ignoreCase = true) }
+        if (existente != null) {
+            // O posto já existia sem CNPJ: o cupom ensina o CNPJ a ele (um CNPJ já gravado nunca é trocado).
+            if (cnpj != null && existente.cnpj == null) dao.definirCnpjDoPosto(existente.id, cnpj)
+            return existente.id
+        }
+        return dao.inserirPosto(PostoEntity(nome = nome, cnpj = cnpj))
     }
+
+    /** Nome do posto que já foi ligado a este CNPJ (14 dígitos), se houver. */
+    fun nomeDoPostoPorCnpj(cnpj: String): String? = dao.postos().firstOrNull { it.cnpj == cnpj }?.nome
 
     /**
      * Salva um abastecimento (o posto, se houver, é criado na hora ou reaproveitado pelo nome).
      * Com id 0 cria um registro novo; com um id que não existe mais (desfazer uma exclusão) recria o registro
      * com o mesmo id. Devolve o id do registro salvo.
      */
-    fun salvar(abastecimento: Abastecimento): Long {
+    fun salvar(abastecimento: Abastecimento, cnpjDoPosto: String? = null): Long {
         var id = 0L
         banco.runInTransaction(Runnable {
-            id = dao.inserir(abastecimento.paraEntidade(idDoPosto(abastecimento.posto)))
+            id = dao.inserir(abastecimento.paraEntidade(idDoPosto(abastecimento.posto, cnpjDoPosto)))
         })
         return id
     }

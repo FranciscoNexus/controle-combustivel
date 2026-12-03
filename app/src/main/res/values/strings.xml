@@ -305,4 +305,37 @@
     <string name="widget_linha">%1$s: %2$s</string>
     <string name="widget_linha_data">%1$s: %2$s · %3$s</string>
     <string name="widget_titulo_data">%1$s · %2$s</string>
+
+    <!-- Leitura de cupom -->
+    <string name="cupom_botao_ler">Ler cupom</string>
+    <string name="cupom_botao_galeria">Foto da galeria</string>
+    <string name="cupom_lendo">Lendo o cupom…</string>
+    <string name="cupom_titulo">Cupom lido</string>
+    <string name="cupom_nada">Não consegui achar dados de abastecimento nesta foto. Tente de novo com mais luz, o cupom reto e a foto de perto, ou veja o texto lido abaixo.</string>
+    <string name="cupom_preenchi">Preenchi o formulário com:</string>
+    <string name="cupom_linha">%1$s: %2$s</string>
+    <string name="cupom_item_combustivel">Combustível</string>
+    <string name="cupom_item_litros">Litros</string>
+    <string name="cupom_item_pago">Valor pago</string>
+    <string name="cupom_item_desconto">Desconto</string>
+    <string name="cupom_item_preco">Preço por litro (com desconto)</string>
+    <string name="cupom_item_data">Data e hora</string>
+    <string name="cupom_item_pagamento">Pagamento</string>
+    <string name="cupom_item_posto">Posto</string>
+    <string name="cupom_data_do_cupom">(do cupom)</string>
+    <string name="cupom_data_de_agora">(o cupom é de agora: mantive a data automática)</string>
+    <string name="cupom_posto_novo">CNPJ %1$s. Digite o nome do posto e eu lembro dele nos próximos cupons.</string>
+    <string name="cupom_faltou">Não encontrei: %1$s. Preencha à mão.</string>
+    <string name="cupom_conferir">Confira os campos e digite o odômetro. Nada foi salvo ainda.</string>
+    <string name="cupom_ver_texto">Ver texto lido</string>
+    <string name="cupom_esconder_texto">Esconder texto lido</string>
+    <string name="cupom_copiar_texto">Copiar texto lido</string>
+    <string name="cupom_aviso_cnpj">O CNPJ impresso não bate com o da chave de acesso. Confira o posto.</string>
+    <string name="cupom_aviso_data">A data lida não bate com o mês da chave de acesso. Confira a data.</string>
+    <string name="cupom_aviso_conta">Não consegui conferir litros × preço = total. Confira os litros e o valor.</string>
+    <string name="cupom_aviso_desconto">Total menos desconto não dá o valor a pagar. Confira os valores.</string>
+    <string name="cupom_aviso_outros_itens">O cupom tem outros itens além do combustível. Usei só o valor do combustível; confira.</string>
+    <string name="cupom_aviso_combustivel">Este combustível (diesel, GNV…) não é controlado pelo app. Escolha o combustível à mão.</string>
+    <string name="cupom_erro_leitura">Não consegui ler a foto. Tente de novo com mais luz e o cupom reto.</string>
+    <string name="cupom_erro_escaneador">Não foi possível abrir o escaneador. Use a foto da galeria.</string>
 </resources>
