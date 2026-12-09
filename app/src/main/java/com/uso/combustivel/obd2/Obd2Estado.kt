@@ -1,0 +1,56 @@
+package com.uso.combustivel.obd2
+
+import com.uso.combustivel.dominio.EstadoObd2
+import com.uso.combustivel.dominio.LeituraObd2
+import kotlinx.coroutines.flow.MutableStateFlow
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** O que a tela mostra sobre o adaptador conectado. */
+data class InfoObd2(
+    val adaptador: String? = null,
+    val servicos: List<String> = emptyList(),
+    val elm: String? = null,
+    val protocolo: String? = null,
+    val pidsSuportados: List<Int> = emptyList(),
+    val respostasPids: List<String> = emptyList(),
+    val amostrasGravadas: Int = 0,
+    val dispositivosVistos: List<String> = emptyList(),
+)
+
+/**
+ * Estado compartilhado entre o serviço (que conversa com o adaptador) e as telas (que só mostram).
+ * Vive enquanto o processo do app viver; ao fechar o app, tudo volta ao começo.
+ */
+object Obd2Estado {
+    val estado = MutableStateFlow<EstadoObd2>(EstadoObd2.Inativo)
+    val leitura = MutableStateFlow(LeituraObd2())
+    val info = MutableStateFlow(InfoObd2())
+
+    private val eventos = ArrayDeque<String>()
+    private val formato = SimpleDateFormat("HH:mm:ss", Locale.US)
+
+    /** Guarda uma linha no registro de eventos (só os últimos 150), usado no relatório de conexão. */
+    fun registrar(mensagem: String) {
+        synchronized(eventos) {
+            eventos.addLast("${formato.format(Date())} $mensagem")
+            while (eventos.size > 150) eventos.removeFirst()
+        }
+    }
+
+    fun eventosRecentes(): List<String> = synchronized(eventos) { eventos.toList() }
+
+    /** Começa uma tentativa nova: limpa a leitura e as informações da anterior (o registro de eventos continua). */
+    fun limparSessao() {
+        leitura.value = LeituraObd2()
+        info.value = InfoObd2()
+    }
+
+    /** Fechou o app: volta ao estado de "ainda não tentou", para a próxima abertura procurar de novo. */
+    fun reiniciar() {
+        estado.value = EstadoObd2.Inativo
+        leitura.value = LeituraObd2()
+        info.value = InfoObd2()
+    }
+}

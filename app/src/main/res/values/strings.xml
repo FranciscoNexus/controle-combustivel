@@ -158,7 +158,7 @@
     <string name="excluir_confirmar_titulo">Excluir este abastecimento?</string>
     <string name="excluir_confirmar_msg">%1$s · %2$s km · %3$s\n\nVocê poderá desfazer logo após excluir.</string>
 
-    <string name="obd2_intro">Aqui ficará a leitura do carro por OBD2, com um adaptador Bluetooth de baixo consumo (BLE). Recomendado: Vgate iCar Pro. Nada disso está ativo ainda; as áreas abaixo mostram o que virá.</string>
+    <string name="obd2_intro">Leitura do carro por OBD2 com o adaptador Bluetooth (BLE). O BORDO só procura o adaptador quando você abre o app, para sozinho depois de 2 minutos sem achar e para de gravar quando você fecha o app.</string>
     <string name="obd2_em_breve">Em breve</string>
     <string name="obd2_marcador">•  %1$s</string>
 
@@ -338,4 +338,64 @@
     <string name="cupom_aviso_combustivel">Este combustível (diesel, GNV…) não é controlado pelo app. Escolha o combustível à mão.</string>
     <string name="cupom_erro_leitura">Não consegui ler a foto. Tente de novo com mais luz e o cupom reto.</string>
     <string name="cupom_erro_escaneador">Não foi possível abrir o escaneador. Use a foto da galeria.</string>
+
+    <!-- OBD2 — Etapa 1: conexão, faixa, painel ao vivo e serviço -->
+    <string name="obd2_cancelar">Cancelar</string>
+    <string name="obd2_parar">Parar</string>
+    <string name="obd2_conectar">Conectar</string>
+    <string name="obd2_permitir">Permitir</string>
+    <string name="obd2_abrir_ajustes">Abrir ajustes</string>
+    <string name="obd2_ligar">Ligar</string>
+    <string name="obd2_faixa_procurando">Procurando o OBD2…</string>
+    <string name="obd2_faixa_conectando">Conectando ao OBD2…</string>
+    <string name="obd2_faixa_conectado">OBD2 conectado · gravando</string>
+    <string name="obd2_faixa_esperando_carro">OBD2 conectado · aguardando o carro</string>
+    <string name="obd2_faixa_desconectado">OBD2 desconectado</string>
+    <string name="obd2_faixa_nao_encontrado">OBD2 não encontrado</string>
+    <string name="obd2_faixa_cancelado">Busca cancelada</string>
+    <string name="obd2_faixa_carro_sem_resposta">O carro não respondeu</string>
+    <string name="obd2_faixa_parado">Gravação parada</string>
+    <string name="obd2_faixa_erro">Erro no OBD2: %1$s</string>
+    <string name="obd2_faixa_sem_permissao">Falta a permissão de Bluetooth</string>
+    <string name="obd2_faixa_bluetooth_desligado">Bluetooth desligado</string>
+    <string name="obd2_faixa_sem_bluetooth">Este celular não tem Bluetooth de baixa energia</string>
+
+    <string name="obd2_notificacao_canal">Leitura do OBD2</string>
+    <string name="obd2_notificacao_procurando">BORDO procurando o OBD2…</string>
+    <string name="obd2_notificacao_procurando_texto">Procura por até 2 minutos. Toque em Cancelar para parar.</string>
+    <string name="obd2_notificacao_conectando">BORDO conectando ao OBD2…</string>
+    <string name="obd2_notificacao_gravando">BORDO gravando</string>
+    <string name="obd2_notificacao_gravando_texto">Lendo o carro pelo OBD2. Feche o app ou toque em Parar para encerrar.</string>
+    <string name="obd2_notificacao_esperando_carro">BORDO aguardando o carro</string>
+    <string name="obd2_notificacao_esperando_carro_texto">Adaptador conectado; o carro ainda não respondeu.</string>
+    <string name="obd2_notificacao_parando">BORDO parando…</string>
+
+    <string name="obd2_cartao_conexao_titulo">Conexão</string>
+    <string name="obd2_linha_estado">Estado</string>
+    <string name="obd2_linha_adaptador">Adaptador</string>
+    <string name="obd2_linha_protocolo">Protocolo do carro</string>
+    <string name="obd2_linha_pids">Dados que o carro informa</string>
+    <string name="obd2_linha_amostras">Leituras gravadas</string>
+    <string name="obd2_pids_valor">%1$d PIDs</string>
+    <string name="obd2_copiar_relatorio">Copiar relatório de conexão</string>
+    <string name="obd2_relatorio_copiado">Relatório copiado</string>
+    <string name="obd2_cartao_painel_titulo">Painel ao vivo</string>
+    <string name="obd2_painel_vazio">Os valores aparecem aqui quando o carro responder.</string>
+    <string name="obd2_painel_rpm">Rotação</string>
+    <string name="obd2_painel_velocidade">Velocidade</string>
+    <string name="obd2_painel_agua">Água do motor</string>
+    <string name="obd2_painel_carga">Carga do motor</string>
+    <string name="obd2_painel_acelerador">Acelerador</string>
+    <string name="obd2_painel_ar">Ar de admissão</string>
+    <string name="obd2_painel_bateria">Tensão (adaptador)</string>
+    <string name="obd2_painel_nivel">Nível do tanque</string>
+    <string name="obd2_painel_consumo">Consumo informado</string>
+    <string name="obd2_painel_indisponivel">—</string>
+    <string name="obd2_unidade_rpm">rpm</string>
+    <string name="obd2_unidade_kmh">km/h</string>
+    <string name="obd2_unidade_celsius">°C</string>
+    <string name="obd2_unidade_porcento">%</string>
+    <string name="obd2_unidade_volt">V</string>
+    <string name="obd2_unidade_litros_hora">L/h</string>
+    <string name="obd2_dica_bateria">Para a gravação não cair com a tela apagada, deixe o BORDO sem restrição de bateria: Ajustes do celular › Apps › BORDO › Economia de bateria › Sem restrições.</string>
 </resources>

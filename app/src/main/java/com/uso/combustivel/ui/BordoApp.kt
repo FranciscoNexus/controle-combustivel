@@ -1,6 +1,7 @@
 package com.uso.combustivel.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.uso.combustivel.MainActivity
 import com.uso.combustivel.R
+import com.uso.combustivel.obd2.Obd2Estado
 
 private enum class Aba(val rotulo: Int, val icone: ImageVector) {
     INICIO(R.string.aba_inicio, Icons.Filled.Home),
@@ -58,6 +60,10 @@ fun BordoApp(abaPedida: String? = null, aoAtenderPedido: () -> Unit = {}) {
     var abaAtual by rememberSaveable { mutableIntStateOf(0) }
     var mostrandoConfiguracoes by rememberSaveable { mutableStateOf(false) }
     val tecladoAberto = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
+    // OBD2: busca ao abrir o app (não quando o app foi aberto pelo widget), faixa de estado e permissões.
+    val controleObd2 = rememberControleObd2(buscarAoAbrir = abaPedida == null)
+    val estadoObd2 by Obd2Estado.estado.collectAsStateWithLifecycle()
 
     // Pedido de quem abriu o app (o widget abre direto na aba Abastecer).
     LaunchedEffect(abaPedida) {
@@ -83,7 +89,12 @@ fun BordoApp(abaPedida: String? = null, aoAtenderPedido: () -> Unit = {}) {
     )
 
     Scaffold(
-        topBar = { Cabecalho(titulo = titulo, aoAbrirConfiguracoes = { mostrandoConfiguracoes = true }) },
+        topBar = {
+            Column {
+                Cabecalho(titulo = titulo, aoAbrirConfiguracoes = { mostrandoConfiguracoes = true })
+                FaixaObd2(estado = estadoObd2, controle = controleObd2)
+            }
+        },
         bottomBar = {
             NavigationBar {
                 abas.forEachIndexed { indice, aba ->
@@ -119,7 +130,7 @@ fun BordoApp(abaPedida: String? = null, aoAtenderPedido: () -> Unit = {}) {
                 },
                 modifier = moldura,
             )
-            Aba.OBD2 -> TelaObd2(moldura)
+            Aba.OBD2 -> TelaObd2(controleObd2, moldura)
         }
     }
 }

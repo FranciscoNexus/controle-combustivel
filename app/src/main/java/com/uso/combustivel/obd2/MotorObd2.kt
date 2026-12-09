@@ -1,0 +1,461 @@
+package com.uso.combustivel.obd2
+
+import android.content.Context
+import android.os.Build
+import android.os.SystemClock
+import com.uso.combustivel.dados.AmostraObdEntity
+import com.uso.combustivel.dados.ObdBanco
+import com.uso.combustivel.dados.SessaoObdEntity
+import com.uso.combustivel.dominio.Elm327
+import com.uso.combustivel.dominio.EstadoObd2
+import com.uso.combustivel.dominio.LeituraObd2
+import com.uso.combustivel.dominio.MotivoParada
+import com.uso.combustivel.dominio.TEMPO_BUSCA_MS
+import com.uso.combustivel.dominio.TipoResposta
+import com.uso.combustivel.dominio.buscaExpirada
+import com.uso.combustivel.dominio.buscaRestanteMs
+import com.uso.combustivel.dominio.montarRelatorio
+import com.uso.combustivel.dominio.DadosRelatorio
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.coroutines.coroutineContext
+
+/** Como terminou o trecho "conectado": a conexão caiu (tenta de novo) ou o carro parou de responder (para). */
+private enum class FimDaLeitura { CONEXAO_PERDIDA, CARRO_SEM_RESPOSTA, ADAPTADOR_MUDO }
+
+/**
+ * O "cérebro" da leitura: procura o adaptador (no máximo 2 minutos), conecta, inicia o ELM327, espera o carro
+ * responder, lê os dados em loop e grava as amostras. Roda dentro do [ServicoObd2].
+ */
+class MotorObd2(
+    private val contexto: Context,
+    private val escopo: CoroutineScope,
+    private val aoTerminar: () -> Unit,
+) {
+    private val transporte = TransporteBle(contexto)
+    private val dao = ObdBanco.obter(contexto).dao()
+    private val preferencias = contexto.getSharedPreferences("bordo_obd", Context.MODE_PRIVATE)
+
+    private var job: Job? = null
+
+    @Volatile
+    private var motivoPedido: MotivoParada? = null
+
+    /** Quando o app é fechado, o estado volta a "ainda não tentou" (para a próxima abertura procurar de novo). */
+    @Volatile
+    private var reiniciarAoTerminar = false
+
+    private val vistos = LinkedHashMap<String, String>()
+    private val respostasPids = LinkedHashMap<Int, String>()
+    private var elm: String? = null
+    private var protocolo: String? = null
+    private var pidsSuportados: List<Int> = emptyList()
+    private var amostrasNaSessao = 0
+    private var sessaoId: Long? = null
+
+    val ativo: Boolean get() = job?.isActive == true
+
+    fun iniciar() {
+        if (ativo) return
+        motivoPedido = null
+        reiniciarAoTerminar = false
+        job = escopo.launch(Dispatchers.Default) {
+            try {
+                executar()
+            } catch (e: CancellationException) {
+                // Cancelado pelo usuário: o estado final é definido no finally.
+            } catch (e: Exception) {
+                Obd2Estado.registrar("Erro: ${e.javaClass.simpleName}: ${e.message}")
+                Obd2Estado.estado.value = EstadoObd2.Parado(MotivoParada.ERRO, e.message ?: e.javaClass.simpleName)
+            } finally {
+                withContext(NonCancellable) {
+                    encerrarSessao()
+                    transporte.fechar()
+                    val pedido = motivoPedido
+                    if (pedido != null) Obd2Estado.estado.value = EstadoObd2.Parado(pedido)
+                    // Se o estado ainda era "ativo" por algum motivo, não deixa preso.
+                    val atual = Obd2Estado.estado.value
+                    if (atual !is EstadoObd2.Parado && atual !is EstadoObd2.Inativo) {
+                        Obd2Estado.estado.value = EstadoObd2.Parado(MotivoParada.ERRO, "Leitura interrompida")
+                    }
+                    Obd2Estado.registrar("Leitura encerrada")
+                    if (reiniciarAoTerminar) Obd2Estado.reiniciar()
+                    aoTerminar()
+                }
+            }
+        }
+    }
+
+    /** Para tudo agora (X da busca ou "Parar" da gravação). */
+    fun parar(motivo: MotivoParada, reiniciarEstado: Boolean = false) {
+        motivoPedido = motivo
+        reiniciarAoTerminar = reiniciarEstado
+        job?.cancel()
+    }
+
+    // ------------------------------------------------------------------ fluxo principal
+
+    private suspend fun executar() {
+        Obd2Estado.limparSessao()
+        limparDetalhes()
+        Obd2Estado.registrar("Iniciando busca (até ${TEMPO_BUSCA_MS / 1000} s)")
+        limparAntigas()
+
+        var inicioBusca = SystemClock.elapsedRealtime()
+        Obd2Estado.estado.value = EstadoObd2.Procurando(inicioBusca)
+
+        while (coroutineContext.isActive) {
+            val dispositivo = acharAdaptador(inicioBusca)
+            if (dispositivo == null) {
+                Obd2Estado.registrar("Adaptador não encontrado em 2 minutos")
+                Obd2Estado.estado.value = EstadoObd2.Parado(MotivoParada.NAO_ENCONTRADO)
+                return
+            }
+
+            val nome = try {
+                dispositivo.name
+            } catch (e: SecurityException) {
+                null
+            }
+            Obd2Estado.estado.value = EstadoObd2.Conectando(nome)
+            Obd2Estado.registrar("Conectando em ${nome ?: "adaptador sem nome"}")
+            val conectou = transporte.conectar(dispositivo, 12_000)
+            if (!conectou) {
+                transporte.fechar()
+                if (buscaExpirada(inicioBusca, SystemClock.elapsedRealtime())) {
+                    Obd2Estado.estado.value = EstadoObd2.Parado(MotivoParada.NAO_ENCONTRADO)
+                    return
+                }
+                Obd2Estado.estado.value = EstadoObd2.Procurando(inicioBusca)
+                delay(1_500)
+                continue
+            }
+            preferencias.edit().putString(CHAVE_ENDERECO, dispositivo.address).apply()
+            publicarInfo(adaptador = descreverAdaptador(nome, dispositivo.address))
+
+            if (!iniciarElm()) {
+                Obd2Estado.registrar("O adaptador conectou, mas não respondeu aos comandos")
+                Obd2Estado.estado.value = EstadoObd2.Parado(
+                    MotivoParada.ERRO,
+                    "O adaptador conectou, mas não respondeu. Copie o relatório de conexão.",
+                )
+                return
+            }
+
+            when (esperarCarroELer(nome)) {
+                FimDaLeitura.CONEXAO_PERDIDA -> {
+                    // Caiu o Bluetooth: tenta de novo por mais 2 minutos.
+                    encerrarSessao()
+                    transporte.fechar()
+                    inicioBusca = SystemClock.elapsedRealtime()
+                    Obd2Estado.registrar("Conexão perdida; procurando de novo por até 2 minutos")
+                    Obd2Estado.estado.value = EstadoObd2.Procurando(inicioBusca)
+                }
+                FimDaLeitura.CARRO_SEM_RESPOSTA -> {
+                    Obd2Estado.registrar("O carro ficou 2 minutos sem responder; parando")
+                    Obd2Estado.estado.value = EstadoObd2.Parado(MotivoParada.CARRO_SEM_RESPOSTA)
+                    return
+                }
+                FimDaLeitura.ADAPTADOR_MUDO -> {
+                    Obd2Estado.estado.value = EstadoObd2.Parado(
+                        MotivoParada.ERRO,
+                        "O adaptador parou de responder. Copie o relatório de conexão.",
+                    )
+                    return
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ busca
+
+    private suspend fun acharAdaptador(inicioBusca: Long): android.bluetooth.BluetoothDevice? {
+        val salvo = preferencias.getString(CHAVE_ENDERECO, null)
+        while (coroutineContext.isActive) {
+            val restante = buscaRestanteMs(inicioBusca, SystemClock.elapsedRealtime())
+            if (restante <= 0L) return null
+            val resultado = transporte.procurar(restante) { visto ->
+                registrarVisto(visto)
+                Elm327.ehAdaptadorObd(visto.nome) ||
+                    visto.endereco == salvo ||
+                    visto.servicosCurtos.any { it in Elm327.SERVICOS_OBD }
+            }
+            if (resultado.dispositivo != null) return resultado.dispositivo
+            if (resultado.erroScan == null) return null // o tempo acabou sem achar
+            // A busca falhou (por exemplo, "muito frequente"): espera um pouco e tenta de novo dentro do prazo.
+            delay(5_000)
+        }
+        return null
+    }
+
+    private fun registrarVisto(v: AparelhoVisto) {
+        if (vistos.containsKey(v.endereco)) return
+        if (vistos.size >= 25) return
+        vistos[v.endereco] = "${v.nome ?: "(sem nome)"} | ${mascarar(v.endereco)} | sinal ${v.rssi} | " +
+            (if (v.servicosCurtos.isEmpty()) "sem serviços anunciados" else v.servicosCurtos.joinToString(" "))
+        Obd2Estado.info.value = Obd2Estado.info.value.copy(dispositivosVistos = vistos.values.toList())
+    }
+
+    // ------------------------------------------------------------------ ELM327
+
+    /** Configura o ELM327. Devolve false se o adaptador não responder a nada. */
+    private suspend fun iniciarElm(): Boolean {
+        var resposta = transporte.comando("ATZ", 4_000)
+        if (resposta.texto.isBlank()) {
+            delay(1_000)
+            resposta = transporte.comando("ATZ", 4_000)
+        }
+        if (resposta.texto.isBlank()) return false
+        elm = Elm327.limpar(resposta.texto).firstOrNull { it.contains("ELM") } ?: resposta.texto.trim().take(40)
+        Obd2Estado.registrar("ATZ -> ${resumir(resposta.texto)}")
+
+        for (cmd in listOf("ATE0", "ATL0", "ATS0", "ATH0", "ATAT1", "ATSP0")) {
+            val r = transporte.comando(cmd, 2_000)
+            Obd2Estado.registrar("$cmd -> ${resumir(r.texto)}")
+        }
+        publicarInfo()
+        return true
+    }
+
+    /**
+     * Espera o carro responder (até 2 minutos) e lê em loop. Devolve por que terminou.
+     */
+    private suspend fun esperarCarroELer(nome: String?): FimDaLeitura {
+        val inicioEspera = SystemClock.elapsedRealtime()
+        var suportadosBase: ByteArray? = null
+
+        // 1) Espera a central do carro responder ao "0100".
+        while (true) {
+            if (!transporte.estaAberto) return FimDaLeitura.CONEXAO_PERDIDA
+            Obd2Estado.estado.value = EstadoObd2.Conectado(nome, protocolo, carroRespondendo = false)
+            val r = transporte.comando("0100", 15_000)
+            val linhas = Elm327.limpar(r.texto)
+            Obd2Estado.registrar("0100 -> ${resumir(r.texto)}")
+            suportadosBase = Elm327.bytesDoPid(linhas, 0x00)
+            if (suportadosBase != null) break
+            if (buscaExpirada(inicioEspera, SystemClock.elapsedRealtime())) return FimDaLeitura.CARRO_SEM_RESPOSTA
+            delay(3_000)
+        }
+
+        // 2) Descobre protocolo, tensão e todos os PIDs que o carro informa.
+        val dpn = transporte.comando("ATDPN", 2_000)
+        protocolo = Elm327.nomeProtocolo(Elm327.limpar(dpn.texto))
+        Obd2Estado.registrar("ATDPN -> ${resumir(dpn.texto)}")
+
+        val todos = mutableListOf<Int>()
+        todos += Elm327.pidsSuportados(0x00, suportadosBase!!)
+        for (base in listOf(0x20, 0x40, 0x60)) {
+            if ((base) !in todos) break
+            val r = transporte.comando("01%02X".format(base), 5_000)
+            val bytes = Elm327.bytesDoPid(Elm327.limpar(r.texto), base) ?: break
+            todos += Elm327.pidsSuportados(base, bytes)
+        }
+        pidsSuportados = todos.sorted()
+        val pidsLidos = Elm327.PIDS_PAINEL.filter { it in pidsSuportados }
+        Obd2Estado.registrar(
+            "PIDs suportados: ${pidsSuportados.size}; vou ler: " +
+                pidsLidos.joinToString(" ") { "%02X".format(it) },
+        )
+        publicarInfo()
+
+        // 3) Abre a sessão de gravação e lê em loop.
+        abrirSessao(nome)
+        Obd2Estado.estado.value = EstadoObd2.Conectado(nome, protocolo, carroRespondendo = true)
+
+        var ultimoDadoDoCarro = SystemClock.elapsedRealtime()
+        var ciclosMudos = 0
+        var leitura = LeituraObd2()
+
+        while (coroutineContext.isActive) {
+            if (!transporte.estaAberto) return FimDaLeitura.CONEXAO_PERDIDA
+
+            var algumDado = false
+            var algumaResposta = false
+            for (pid in pidsLidos) {
+                val r = transporte.comando("01%02X".format(pid), 2_500)
+                if (r.texto.isNotBlank()) algumaResposta = true
+                val linhas = Elm327.limpar(r.texto)
+                if (!respostasPids.containsKey(pid)) {
+                    respostasPids[pid] = "01%02X -> %s".format(pid, resumir(r.texto))
+                }
+                val bytes = Elm327.bytesDoPid(linhas, pid) ?: continue
+                val valor = Elm327.decodificar(pid, bytes) ?: continue
+                leitura = Elm327.aplicar(leitura, pid, valor)
+                algumDado = true
+            }
+            val tensao = transporte.comando("ATRV", 1_500)
+            if (tensao.texto.isNotBlank()) algumaResposta = true
+            Elm327.tensao(Elm327.limpar(tensao.texto))?.let { leitura = leitura.copy(tensaoBateriaV = it) }
+
+            val agora = SystemClock.elapsedRealtime()
+            if (algumDado) ultimoDadoDoCarro = agora
+            ciclosMudos = if (algumaResposta) 0 else ciclosMudos + 1
+
+            Obd2Estado.leitura.value = leitura
+            if (algumDado) gravar(leitura)
+
+            if (!transporte.estaAberto) return FimDaLeitura.CONEXAO_PERDIDA
+            if (ciclosMudos >= 5) return FimDaLeitura.ADAPTADOR_MUDO
+            if (buscaExpirada(ultimoDadoDoCarro, agora)) return FimDaLeitura.CARRO_SEM_RESPOSTA
+            delay(1_000)
+        }
+        return FimDaLeitura.CONEXAO_PERDIDA
+    }
+
+    // ------------------------------------------------------------------ gravação
+
+    private suspend fun abrirSessao(nome: String?) {
+        val adaptador = Obd2Estado.info.value.adaptador ?: nome
+        val id = withContext(Dispatchers.IO) {
+            dao.inserirSessao(
+                SessaoObdEntity(
+                    inicioMs = System.currentTimeMillis(),
+                    fimMs = null,
+                    adaptador = adaptador,
+                    protocolo = protocolo,
+                    pidsSuportados = pidsSuportados.joinToString(" ") { "%02X".format(it) },
+                    amostras = 0,
+                ),
+            )
+        }
+        sessaoId = id
+        amostrasNaSessao = 0
+        Obd2Estado.registrar("Gravação iniciada (sessão $id)")
+    }
+
+    private suspend fun gravar(l: LeituraObd2) {
+        val id = sessaoId ?: return
+        withContext(Dispatchers.IO) {
+            dao.inserirAmostra(
+                AmostraObdEntity(
+                    sessaoId = id,
+                    instanteMs = System.currentTimeMillis(),
+                    rpm = l.rpm,
+                    velocidadeKmh = l.velocidadeKmh,
+                    tempAguaC = l.tempAguaC,
+                    cargaPct = l.cargaPct,
+                    aceleradorPct = l.aceleradorPct,
+                    tempArC = l.tempArC,
+                    mapKpa = l.mapKpa,
+                    mafGs = l.mafGs,
+                    nivelCombustivelPct = l.nivelCombustivelPct,
+                    tensaoModuloV = l.tensaoModuloV,
+                    tensaoBateriaV = l.tensaoBateriaV,
+                    consumoLh = l.consumoLh,
+                ),
+            )
+        }
+        amostrasNaSessao++
+        publicarInfo()
+    }
+
+    private suspend fun encerrarSessao() {
+        val id = sessaoId ?: return
+        sessaoId = null
+        try {
+            withContext(NonCancellable + Dispatchers.IO) {
+                dao.fecharSessao(id, System.currentTimeMillis(), amostrasNaSessao)
+            }
+            Obd2Estado.registrar("Gravação encerrada (sessão $id, $amostrasNaSessao amostras)")
+        } catch (e: Exception) {
+            Obd2Estado.registrar("Não consegui fechar a sessão: ${e.javaClass.simpleName}")
+        }
+    }
+
+    private suspend fun limparAntigas() {
+        val limite = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
+        try {
+            withContext(Dispatchers.IO) {
+                dao.apagarAmostrasAntigas(limite)
+                dao.apagarSessoesVazias(limite)
+            }
+        } catch (e: Exception) {
+            Obd2Estado.registrar("Limpeza de gravações antigas falhou: ${e.javaClass.simpleName}")
+        }
+    }
+
+    // ------------------------------------------------------------------ informações
+
+    private fun limparDetalhes() {
+        vistos.clear()
+        respostasPids.clear()
+        elm = null
+        protocolo = null
+        pidsSuportados = emptyList()
+        amostrasNaSessao = 0
+        sessaoId = null
+    }
+
+    private fun publicarInfo(adaptador: String? = null) {
+        val atual = Obd2Estado.info.value
+        Obd2Estado.info.value = atual.copy(
+            adaptador = adaptador ?: atual.adaptador,
+            servicos = transporte.servicosDescritos,
+            elm = elm,
+            protocolo = protocolo,
+            pidsSuportados = pidsSuportados,
+            respostasPids = respostasPids.values.toList(),
+            amostrasGravadas = atual.amostrasGravadas.let { if (sessaoId == null) it else amostrasNaSessao },
+            dispositivosVistos = vistos.values.toList(),
+        )
+    }
+
+    private fun descreverAdaptador(nome: String?, endereco: String): String =
+        "${nome ?: "sem nome"} (${mascarar(endereco)})"
+
+    private fun mascarar(endereco: String): String {
+        val partes = endereco.split(":")
+        return if (partes.size == 6) "…:${partes[4]}:${partes[5]}" else endereco
+    }
+
+    private fun resumir(texto: String): String =
+        texto.replace('\r', ' ').replace('\n', ' ').replace('>', ' ').trim().replace(Regex("\\s+"), " ").take(70)
+
+    companion object {
+        private const val CHAVE_ENDERECO = "endereco"
+
+        /** Monta o texto do relatório de conexão com tudo o que o app sabe agora. */
+        fun relatorioAtual(versaoApp: String): String {
+            val info = Obd2Estado.info.value
+            val estado = Obd2Estado.estado.value
+            val formato = SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.US)
+            val descricaoEstado = when (estado) {
+                is EstadoObd2.Inativo -> "Ainda não tentou"
+                is EstadoObd2.Procurando -> "Procurando"
+                is EstadoObd2.Conectando -> "Conectando (${estado.nome ?: "sem nome"})"
+                is EstadoObd2.Conectado ->
+                    if (estado.carroRespondendo) "Conectado, carro respondendo" else "Conectado, carro sem resposta"
+                is EstadoObd2.Parado -> "Parado: ${estado.motivo}" + (estado.detalhe?.let { " ($it)" } ?: "")
+            }
+            return montarRelatorio(
+                DadosRelatorio(
+                    dataHora = formato.format(Date()),
+                    versaoApp = versaoApp,
+                    aparelho = "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+                    estado = descricaoEstado,
+                    adaptador = info.adaptador,
+                    servicos = info.servicos,
+                    elm = info.elm,
+                    protocolo = info.protocolo,
+                    tensaoBateriaV = Obd2Estado.leitura.value.tensaoBateriaV,
+                    pidsSuportados = info.pidsSuportados,
+                    respostasPids = info.respostasPids,
+                    ultimaLeitura = Obd2Estado.leitura.value,
+                    amostrasGravadas = info.amostrasGravadas,
+                    dispositivosVistos = info.dispositivosVistos,
+                    eventos = Obd2Estado.eventosRecentes(),
+                ),
+            )
+        }
+    }
+}

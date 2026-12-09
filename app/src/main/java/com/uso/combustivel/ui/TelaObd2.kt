@@ -11,7 +11,21 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.uso.combustivel.dominio.EstadoObd2
+import com.uso.combustivel.dominio.LeituraObd2
+import com.uso.combustivel.dominio.MotivoParada
+import com.uso.combustivel.obd2.MotorObd2
+import com.uso.combustivel.obd2.Obd2Estado
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -22,30 +36,6 @@ import com.uso.combustivel.R
 private class SecaoObd2(val titulo: Int, val descricao: Int, val itens: List<Int>)
 
 private val secoesObd2 = listOf(
-    SecaoObd2(
-        R.string.obd2_conexao_titulo,
-        R.string.obd2_conexao_desc,
-        listOf(
-            R.string.obd2_item_adaptador,
-            R.string.obd2_item_estado_conexao,
-            R.string.obd2_item_protocolo,
-            R.string.obd2_item_pids,
-        ),
-    ),
-    SecaoObd2(
-        R.string.obd2_painel_titulo,
-        R.string.obd2_painel_desc,
-        listOf(
-            R.string.obd2_item_rpm,
-            R.string.obd2_item_velocidade,
-            R.string.obd2_item_temp_motor,
-            R.string.obd2_item_temp_ar,
-            R.string.obd2_item_carga,
-            R.string.obd2_item_acelerador,
-            R.string.obd2_item_bateria,
-            R.string.obd2_item_consumo,
-        ),
-    ),
     SecaoObd2(
         R.string.obd2_diagnostico_titulo,
         R.string.obd2_diagnostico_desc,
@@ -86,9 +76,24 @@ private val secoesObd2 = listOf(
     ),
 )
 
-/** Área reservada para a leitura do carro por OBD2: tudo organizado, ainda sem funções. */
+/** Aba OBD2: conexão e painel ao vivo já funcionam; o resto continua organizado como "em breve". */
 @Composable
-fun TelaObd2(modifier: Modifier = Modifier) {
+fun TelaObd2(controle: ControleObd2, modifier: Modifier = Modifier) {
+    val contexto = LocalContext.current
+    val estado by Obd2Estado.estado.collectAsStateWithLifecycle()
+    val leitura by Obd2Estado.leitura.collectAsStateWithLifecycle()
+    val info by Obd2Estado.info.collectAsStateWithLifecycle()
+    val areaDeTransferencia = LocalClipboardManager.current
+    var copiado by remember { mutableStateOf(false) }
+    val versao = remember {
+        try {
+            @Suppress("DEPRECATION")
+            contexto.packageManager.getPackageInfo(contexto.packageName, 0).versionName ?: ""
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
@@ -108,6 +113,22 @@ fun TelaObd2(modifier: Modifier = Modifier) {
                 modifier = Modifier.padding(16.dp),
             )
         }
+
+        CartaoConexaoObd2(
+            estado = estado,
+            adaptador = info.adaptador,
+            protocolo = info.protocolo,
+            quantidadePids = info.pidsSuportados.size,
+            amostras = info.amostrasGravadas,
+            copiado = copiado,
+            aoCopiar = {
+                areaDeTransferencia.setText(AnnotatedString(MotorObd2.relatorioAtual(versao)))
+                copiado = true
+            },
+            controle = controle,
+        )
+
+        CartaoPainelObd2(leitura = leitura, ativo = estado is EstadoObd2.Conectado)
 
         for (secao in secoesObd2) {
             Card(
@@ -146,5 +167,155 @@ fun TelaObd2(modifier: Modifier = Modifier) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CartaoConexaoObd2(
+    estado: EstadoObd2,
+    adaptador: String?,
+    protocolo: String?,
+    quantidadePids: Int,
+    amostras: Int,
+    copiado: Boolean,
+    aoCopiar: () -> Unit,
+    controle: ControleObd2,
+) {
+    val textoEstado = when (estado) {
+        is EstadoObd2.Inativo -> stringResource(R.string.obd2_faixa_desconectado)
+        is EstadoObd2.Procurando -> stringResource(R.string.obd2_faixa_procurando)
+        is EstadoObd2.Conectando -> stringResource(R.string.obd2_faixa_conectando)
+        is EstadoObd2.Conectado -> stringResource(
+            if (estado.carroRespondendo) R.string.obd2_faixa_conectado else R.string.obd2_faixa_esperando_carro,
+        )
+        is EstadoObd2.Parado -> when (estado.motivo) {
+            MotivoParada.NAO_ENCONTRADO -> stringResource(R.string.obd2_faixa_nao_encontrado)
+            MotivoParada.CANCELADO -> stringResource(R.string.obd2_faixa_cancelado)
+            MotivoParada.CARRO_SEM_RESPOSTA -> stringResource(R.string.obd2_faixa_carro_sem_resposta)
+            MotivoParada.PARADO_PELO_USUARIO -> stringResource(R.string.obd2_faixa_parado)
+            MotivoParada.ERRO -> stringResource(R.string.obd2_faixa_erro, estado.detalhe ?: "")
+        }
+    }
+    val procurando = estado is EstadoObd2.Procurando || estado is EstadoObd2.Conectando
+    val conectado = estado is EstadoObd2.Conectado
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = stringResource(R.string.obd2_cartao_conexao_titulo),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            LinhaObd2(stringResource(R.string.obd2_linha_estado), textoEstado)
+            LinhaObd2(stringResource(R.string.obd2_linha_adaptador), adaptador ?: "—")
+            LinhaObd2(stringResource(R.string.obd2_linha_protocolo), protocolo ?: "—")
+            LinhaObd2(
+                stringResource(R.string.obd2_linha_pids),
+                if (quantidadePids > 0) stringResource(R.string.obd2_pids_valor, quantidadePids) else "—",
+            )
+            LinhaObd2(stringResource(R.string.obd2_linha_amostras), amostras.toString())
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                when {
+                    procurando -> TextButton(onClick = controle.acoes.cancelar) {
+                        Text(stringResource(R.string.obd2_cancelar))
+                    }
+                    conectado -> TextButton(onClick = controle.acoes.parar) {
+                        Text(stringResource(R.string.obd2_parar))
+                    }
+                    else -> TextButton(onClick = controle.acoes.conectar) {
+                        Text(stringResource(R.string.obd2_conectar))
+                    }
+                }
+                TextButton(onClick = aoCopiar) { Text(stringResource(R.string.obd2_copiar_relatorio)) }
+            }
+            if (copiado) {
+                Text(
+                    text = stringResource(R.string.obd2_relatorio_copiado),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.tertiary,
+                )
+            }
+            Text(
+                text = stringResource(R.string.obd2_dica_bateria),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CartaoPainelObd2(leitura: LeituraObd2, ativo: Boolean) {
+    val indisponivel = stringResource(R.string.obd2_painel_indisponivel)
+    fun valor(v: Double?, casas: Int, unidade: String): String =
+        if (v == null) indisponivel else String.format(java.util.Locale("pt", "BR"), "%.${casas}f %s", v, unidade)
+
+    val rpm = stringResource(R.string.obd2_unidade_rpm)
+    val kmh = stringResource(R.string.obd2_unidade_kmh)
+    val graus = stringResource(R.string.obd2_unidade_celsius)
+    val pct = stringResource(R.string.obd2_unidade_porcento)
+    val volt = stringResource(R.string.obd2_unidade_volt)
+    val litrosHora = stringResource(R.string.obd2_unidade_litros_hora)
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = stringResource(R.string.obd2_cartao_painel_titulo),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (!ativo && !leitura.temDadoDoCarro()) {
+                Text(
+                    text = stringResource(R.string.obd2_painel_vazio),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            LinhaObd2(stringResource(R.string.obd2_painel_rpm), valor(leitura.rpm, 0, rpm))
+            LinhaObd2(stringResource(R.string.obd2_painel_velocidade), valor(leitura.velocidadeKmh, 0, kmh))
+            LinhaObd2(stringResource(R.string.obd2_painel_agua), valor(leitura.tempAguaC, 0, graus))
+            LinhaObd2(stringResource(R.string.obd2_painel_carga), valor(leitura.cargaPct, 0, pct))
+            LinhaObd2(stringResource(R.string.obd2_painel_acelerador), valor(leitura.aceleradorPct, 0, pct))
+            LinhaObd2(stringResource(R.string.obd2_painel_ar), valor(leitura.tempArC, 0, graus))
+            LinhaObd2(stringResource(R.string.obd2_painel_bateria), valor(leitura.tensaoBateriaV, 1, volt))
+            if (leitura.nivelCombustivelPct != null) {
+                LinhaObd2(stringResource(R.string.obd2_painel_nivel), valor(leitura.nivelCombustivelPct, 0, pct))
+            }
+            if (leitura.consumoLh != null) {
+                LinhaObd2(stringResource(R.string.obd2_painel_consumo), valor(leitura.consumoLh, 1, litrosHora))
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinhaObd2(rotulo: String, valor: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text(
+            text = rotulo,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = 12.dp),
+        )
+        Text(
+            text = valor,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
