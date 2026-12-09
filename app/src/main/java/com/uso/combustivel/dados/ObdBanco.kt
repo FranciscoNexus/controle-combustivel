@@ -45,6 +45,21 @@ data class AmostraObdEntity(
     val consumoLh: Double?,
 )
 
+/** Números agregados das amostras de uma sessão (usado no resumo do relatório de conexão). */
+data class ResumoAmostras(
+    val total: Int,
+    val movendo: Int?,
+    val velMedia: Double?,
+    val velMediaMovendo: Double?,
+    val velMax: Double?,
+    val rpmMax: Double?,
+    val pedalMin: Double?,
+    val pedalMax: Double?,
+    val cargaMax: Double?,
+    val mafMedio: Double?,
+    val mafMax: Double?,
+)
+
 /** Acesso ao banco do OBD2. Chamadas bloqueantes: use fora da thread principal. */
 @Dao
 interface ObdDao {
@@ -53,6 +68,21 @@ interface ObdDao {
 
     @Query("UPDATE sessoes_obd SET fimMs = :fimMs, amostras = :amostras WHERE id = :id")
     fun fecharSessao(id: Long, fimMs: Long, amostras: Int)
+
+    @Query("SELECT * FROM sessoes_obd ORDER BY inicioMs DESC LIMIT :limite")
+    fun ultimasSessoes(limite: Int): List<SessaoObdEntity>
+
+    @Query(
+        "SELECT COUNT(*) AS total, " +
+            "SUM(CASE WHEN velocidadeKmh > 0 THEN 1 ELSE 0 END) AS movendo, " +
+            "AVG(velocidadeKmh) AS velMedia, " +
+            "AVG(CASE WHEN velocidadeKmh > 0 THEN velocidadeKmh END) AS velMediaMovendo, " +
+            "MAX(velocidadeKmh) AS velMax, MAX(rpm) AS rpmMax, " +
+            "MIN(aceleradorPct) AS pedalMin, MAX(aceleradorPct) AS pedalMax, " +
+            "MAX(cargaPct) AS cargaMax, AVG(mafGs) AS mafMedio, MAX(mafGs) AS mafMax " +
+            "FROM amostras_obd WHERE sessaoId = :id",
+    )
+    fun resumoDaSessao(id: Long): ResumoAmostras
 
     @Insert
     fun inserirAmostra(amostra: AmostraObdEntity): Long

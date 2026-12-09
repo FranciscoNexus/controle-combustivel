@@ -162,6 +162,7 @@ class Elm327Test {
                 ultimaLeitura = LeituraObd2(rpm = 900.0),
                 amostrasGravadas = 12,
                 dispositivosVistos = listOf("Vgate iCar Pro | rssi -60"),
+                resumosSessoes = listOf("  Sessão 1 | teste"),
                 eventos = listOf("11:30:01 conectado"),
             ),
         )
@@ -170,5 +171,53 @@ class Elm327Test {
         assertTrue(texto.contains("12.6 V"))
         assertTrue(texto.contains("010C -> 410C1AF8"))
         assertTrue(texto.contains("FFF0"))
+        assertTrue(texto.contains("Resumo das últimas sessões gravadas:"))
+        assertTrue(texto.contains("Sessão 1 | teste"))
+    }
+
+    @Test
+    fun reconexaoDura10MinutosEABuscaNormalDura2() {
+        assertEquals(600_000L, TEMPO_RECONEXAO_MS)
+        assertFalse(buscaExpirada(0L, 599_999L, TEMPO_RECONEXAO_MS))
+        assertTrue(buscaExpirada(0L, 600_000L, TEMPO_RECONEXAO_MS))
+        assertTrue(buscaExpirada(0L, 120_000L))
+        assertEquals(540_000L, buscaRestanteMs(0L, 60_000L, TEMPO_RECONEXAO_MS))
+    }
+
+    @Test
+    fun resumoDaSessaoMostraVelocidadePedalEMaf() {
+        val r = ResumoDeSessao(
+            id = 3, inicioMs = 1_000L, fimMs = 1_000L + 22 * 60_000L, amostras = 751, amostrasMovendo = 600,
+            velMediaKmh = 41.26, velMediaMovendoKmh = 51.7, velMaxKmh = 70.0, rpmMax = 3120.4,
+            pedalMinPct = 19.2, pedalMaxPct = 64.3, cargaMaxPct = 78.0, mafMedioGs = 6.24, mafMaxGs = 28.1,
+        )
+        val texto = formatarResumo(r) { "H$it" }
+        assertTrue(texto.contains("Sessão 3"))
+        assertTrue(texto.contains("(22 min)"))
+        assertTrue(texto.contains("751 amostras"))
+        assertTrue(texto.contains("máx 70 km/h"))
+        assertTrue(texto.contains("em movimento 79%"))
+        assertTrue(texto.contains("pedal 19–64%"))
+        assertTrue(texto.contains("MAF médio 6.2 máx 28.1 g/s"))
+    }
+
+    @Test
+    fun resumoSemDadosNaoQuebra() {
+        val r = ResumoDeSessao(
+            id = 1, inicioMs = 0L, fimMs = null, amostras = 0, amostrasMovendo = 0,
+            velMediaKmh = null, velMediaMovendoKmh = null, velMaxKmh = null, rpmMax = null,
+            pedalMinPct = null, pedalMaxPct = null, cargaMaxPct = null, mafMedioGs = null, mafMaxGs = null,
+        )
+        val texto = formatarResumo(r) { "x" }
+        assertTrue(texto.contains("em andamento"))
+        assertTrue(texto.contains("em movimento 0%"))
+    }
+
+    @Test
+    fun procurandoTemPrazoPadraoDe2MinutosENaoReconecta() {
+        val e = EstadoObd2.Procurando(inicioMs = 5L)
+        assertEquals(TEMPO_BUSCA_MS, e.limiteMs)
+        assertFalse(e.reconectando)
+        assertFalse(e.semBluetooth)
     }
 }

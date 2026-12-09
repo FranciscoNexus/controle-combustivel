@@ -347,6 +347,12 @@
     <string name="obd2_abrir_ajustes">Abrir ajustes</string>
     <string name="obd2_ligar">Ligar</string>
     <string name="obd2_faixa_procurando">Procurando o OBD2…</string>
+    <string name="obd2_faixa_procurando_tempo">Procurando o OBD2… %1$s</string>
+    <string name="obd2_faixa_reconectando">Conexão perdida. Reconectando… %1$s</string>
+    <string name="obd2_faixa_sem_bluetooth_procurando">Bluetooth desligado. Ligue para conectar… %1$s</string>
+    <string name="obd2_faixa_sem_bluetooth_reconectando">Bluetooth desligado. Ligue para reconectar… %1$s</string>
+    <string name="obd2_faixa_conexao_perdida">A conexão caiu e o OBD2 não voltou em 10 minutos</string>
+    <string name="obd2_dispensar">Dispensar</string>
     <string name="obd2_faixa_conectando">Conectando ao OBD2…</string>
     <string name="obd2_faixa_conectado">OBD2 conectado · gravando</string>
     <string name="obd2_faixa_esperando_carro">OBD2 conectado · aguardando o carro</string>
@@ -363,6 +369,10 @@
     <string name="obd2_notificacao_canal">Leitura do OBD2</string>
     <string name="obd2_notificacao_procurando">BORDO procurando o OBD2…</string>
     <string name="obd2_notificacao_procurando_texto">Procura por até 2 minutos. Toque em Cancelar para parar.</string>
+    <string name="obd2_notificacao_reconectando">BORDO reconectando ao OBD2…</string>
+    <string name="obd2_notificacao_reconectando_texto">A conexão caiu. Tenta voltar por até 10 minutos. Toque em Cancelar para parar.</string>
+    <string name="obd2_notificacao_sem_bluetooth">BORDO esperando o Bluetooth</string>
+    <string name="obd2_notificacao_sem_bluetooth_texto">Ligue o Bluetooth para o BORDO conectar. Toque em Cancelar para parar.</string>
     <string name="obd2_notificacao_conectando">BORDO conectando ao OBD2…</string>
     <string name="obd2_notificacao_gravando">BORDO gravando</string>
     <string name="obd2_notificacao_gravando_texto">Lendo o carro pelo OBD2. Feche o app ou toque em Parar para encerrar.</string>

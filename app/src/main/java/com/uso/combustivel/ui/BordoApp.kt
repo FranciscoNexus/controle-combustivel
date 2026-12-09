@@ -39,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.uso.combustivel.MainActivity
 import com.uso.combustivel.R
+import com.uso.combustivel.dominio.EstadoObd2
 import com.uso.combustivel.obd2.Obd2Estado
 
 private enum class Aba(val rotulo: Int, val icone: ImageVector) {
@@ -64,6 +65,11 @@ fun BordoApp(abaPedida: String? = null, aoAtenderPedido: () -> Unit = {}) {
     // OBD2: busca ao abrir o app (não quando o app foi aberto pelo widget), faixa de estado e permissões.
     val controleObd2 = rememberControleObd2(buscarAoAbrir = abaPedida == null)
     val estadoObd2 by Obd2Estado.estado.collectAsStateWithLifecycle()
+    // O erro de conexão na aba Início fica até o usuário dispensar; volta a valer quando houver nova tentativa.
+    var erroObd2Dispensado by rememberSaveable { mutableStateOf(false) }
+    val obd2Ativo = estadoObd2 is EstadoObd2.Procurando || estadoObd2 is EstadoObd2.Conectando ||
+        estadoObd2 is EstadoObd2.Conectado
+    LaunchedEffect(obd2Ativo) { if (obd2Ativo) erroObd2Dispensado = false }
 
     // Pedido de quem abriu o app (o widget abre direto na aba Abastecer).
     LaunchedEffect(abaPedida) {
@@ -95,7 +101,10 @@ fun BordoApp(abaPedida: String? = null, aoAtenderPedido: () -> Unit = {}) {
                 FaixaObd2(
                     estado = estadoObd2,
                     controle = controleObd2,
+                    naAbaInicio = abas[abaAtual] == Aba.INICIO,
                     naAbaObd2 = abas[abaAtual] == Aba.OBD2,
+                    erroDispensado = erroObd2Dispensado,
+                    aoDispensarErro = { erroObd2Dispensado = true },
                 )
             }
         },

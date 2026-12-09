@@ -15,12 +15,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.uso.combustivel.dominio.EstadoObd2
@@ -81,6 +83,7 @@ private val secoesObd2 = listOf(
 @Composable
 fun TelaObd2(controle: ControleObd2, modifier: Modifier = Modifier) {
     val contexto = LocalContext.current
+    val escopo = rememberCoroutineScope()
     val estado by Obd2Estado.estado.collectAsStateWithLifecycle()
     val leitura by Obd2Estado.leitura.collectAsStateWithLifecycle()
     val info by Obd2Estado.info.collectAsStateWithLifecycle()
@@ -109,8 +112,10 @@ fun TelaObd2(controle: ControleObd2, modifier: Modifier = Modifier) {
             amostras = info.amostrasGravadas,
             copiado = copiado,
             aoCopiar = {
-                areaDeTransferencia.setText(AnnotatedString(MotorObd2.relatorioAtual(versao)))
-                copiado = true
+                escopo.launch {
+                    areaDeTransferencia.setText(AnnotatedString(MotorObd2.relatorioAtual(contexto, versao)))
+                    copiado = true
+                }
             },
             controle = controle,
         )

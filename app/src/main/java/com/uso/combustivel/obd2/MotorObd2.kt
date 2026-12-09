@@ -10,7 +10,10 @@ import com.uso.combustivel.dominio.Elm327
 import com.uso.combustivel.dominio.EstadoObd2
 import com.uso.combustivel.dominio.LeituraObd2
 import com.uso.combustivel.dominio.MotivoParada
+import com.uso.combustivel.dominio.ResumoDeSessao
 import com.uso.combustivel.dominio.TEMPO_BUSCA_MS
+import com.uso.combustivel.dominio.TEMPO_RECONEXAO_MS
+import com.uso.combustivel.dominio.formatarResumo
 import com.uso.combustivel.dominio.TipoResposta
 import com.uso.combustivel.dominio.buscaExpirada
 import com.uso.combustivel.dominio.buscaRestanteMs
@@ -18,9 +21,12 @@ import com.uso.combustivel.dominio.montarRelatorio
 import com.uso.combustivel.dominio.DadosRelatorio
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -30,7 +36,10 @@ import java.util.Date
 import java.util.Locale
 import kotlin.coroutines.coroutineContext
 
-/** Como terminou o trecho "conectado": a conexão caiu (tenta de novo) ou o carro parou de responder (para). */
+/**
+ * Como terminou o trecho "conectado": a conexão caiu ou o adaptador ficou mudo (os dois tentam reconectar
+ * por 10 minutos) ou o carro parou de responder (para depois de 2 minutos).
+ */
 private enum class FimDaLeitura { CONEXAO_PERDIDA, CARRO_SEM_RESPOSTA, ADAPTADOR_MUDO }
 
 /**
@@ -50,6 +59,10 @@ class MotorObd2(
 
     @Volatile
     private var motivoPedido: MotivoParada? = null
+
+    /** A busca de Bluetooth em andamento (para o app poder reiniciá-la quando volta para a tela). */
+    @Volatile
+    private var buscaAtual: Deferred<*>? = null
 
     /** Quando o app é fechado, o estado volta a "ainda não tentou" (para a próxima abertura procurar de novo). */
     @Volatile
@@ -96,6 +109,11 @@ class MotorObd2(
         }
     }
 
+    /** O app voltou para a tela: se está procurando o adaptador, recomeça a busca agora. */
+    fun reforcarBusca() {
+        buscaAtual?.cancel()
+    }
+
     /** Para tudo agora (X da busca ou "Parar" da gravação). */
     fun parar(motivo: MotivoParada, reiniciarEstado: Boolean = false) {
         motivoPedido = motivo
@@ -111,14 +129,21 @@ class MotorObd2(
         Obd2Estado.registrar("Iniciando busca (até ${TEMPO_BUSCA_MS / 1000} s)")
         limparAntigas()
 
+        var limiteBusca = TEMPO_BUSCA_MS
+        var reconectando = false
         var inicioBusca = SystemClock.elapsedRealtime()
-        Obd2Estado.estado.value = EstadoObd2.Procurando(inicioBusca)
+        Obd2Estado.estado.value = EstadoObd2.Procurando(inicioBusca, limiteBusca, reconectando)
 
         while (coroutineContext.isActive) {
-            val dispositivo = acharAdaptador(inicioBusca)
+            val dispositivo = acharAdaptador(inicioBusca, limiteBusca, reconectando)
             if (dispositivo == null) {
-                Obd2Estado.registrar("Adaptador não encontrado em 2 minutos")
-                Obd2Estado.estado.value = EstadoObd2.Parado(MotivoParada.NAO_ENCONTRADO)
+                if (reconectando) {
+                    Obd2Estado.registrar("A conexão caiu e o adaptador não voltou em 10 minutos")
+                    Obd2Estado.estado.value = EstadoObd2.Parado(MotivoParada.CONEXAO_PERDIDA)
+                } else {
+                    Obd2Estado.registrar("Adaptador não encontrado em 2 minutos")
+                    Obd2Estado.estado.value = EstadoObd2.Parado(MotivoParada.NAO_ENCONTRADO)
+                }
                 return
             }
 
@@ -132,11 +157,13 @@ class MotorObd2(
             val conectou = transporte.conectar(dispositivo, 12_000)
             if (!conectou) {
                 transporte.fechar()
-                if (buscaExpirada(inicioBusca, SystemClock.elapsedRealtime())) {
-                    Obd2Estado.estado.value = EstadoObd2.Parado(MotivoParada.NAO_ENCONTRADO)
+                if (buscaExpirada(inicioBusca, SystemClock.elapsedRealtime(), limiteBusca)) {
+                    Obd2Estado.estado.value = EstadoObd2.Parado(
+                        if (reconectando) MotivoParada.CONEXAO_PERDIDA else MotivoParada.NAO_ENCONTRADO,
+                    )
                     return
                 }
-                Obd2Estado.estado.value = EstadoObd2.Procurando(inicioBusca)
+                Obd2Estado.estado.value = EstadoObd2.Procurando(inicioBusca, limiteBusca, reconectando)
                 delay(1_500)
                 continue
             }
@@ -153,24 +180,20 @@ class MotorObd2(
             }
 
             when (esperarCarroELer(nome)) {
-                FimDaLeitura.CONEXAO_PERDIDA -> {
-                    // Caiu o Bluetooth: tenta de novo por mais 2 minutos.
+                FimDaLeitura.CONEXAO_PERDIDA, FimDaLeitura.ADAPTADOR_MUDO -> {
+                    // Perdeu a conexão sem o usuário mandar parar (Bluetooth desligado, adaptador longe...):
+                    // tenta reconectar por 10 minutos.
                     encerrarSessao()
                     transporte.fechar()
+                    reconectando = true
+                    limiteBusca = TEMPO_RECONEXAO_MS
                     inicioBusca = SystemClock.elapsedRealtime()
-                    Obd2Estado.registrar("Conexão perdida; procurando de novo por até 2 minutos")
-                    Obd2Estado.estado.value = EstadoObd2.Procurando(inicioBusca)
+                    Obd2Estado.registrar("Conexão perdida; tentando reconectar por até 10 minutos")
+                    Obd2Estado.estado.value = EstadoObd2.Procurando(inicioBusca, limiteBusca, reconectando)
                 }
                 FimDaLeitura.CARRO_SEM_RESPOSTA -> {
                     Obd2Estado.registrar("O carro ficou 2 minutos sem responder; parando")
                     Obd2Estado.estado.value = EstadoObd2.Parado(MotivoParada.CARRO_SEM_RESPOSTA)
-                    return
-                }
-                FimDaLeitura.ADAPTADOR_MUDO -> {
-                    Obd2Estado.estado.value = EstadoObd2.Parado(
-                        MotivoParada.ERRO,
-                        "O adaptador parou de responder. Copie o relatório de conexão.",
-                    )
                     return
                 }
             }
@@ -179,19 +202,56 @@ class MotorObd2(
 
     // ------------------------------------------------------------------ busca
 
-    private suspend fun acharAdaptador(inicioBusca: Long): android.bluetooth.BluetoothDevice? {
+    private suspend fun acharAdaptador(
+        inicioBusca: Long,
+        limiteMs: Long,
+        reconectando: Boolean,
+    ): android.bluetooth.BluetoothDevice? {
         val salvo = preferencias.getString(CHAVE_ENDERECO, null)
+        var semBluetooth = false
         while (coroutineContext.isActive) {
-            val restante = buscaRestanteMs(inicioBusca, SystemClock.elapsedRealtime())
+            val restante = buscaRestanteMs(inicioBusca, SystemClock.elapsedRealtime(), limiteMs)
             if (restante <= 0L) return null
-            val resultado = transporte.procurar(restante) { visto ->
-                registrarVisto(visto)
-                Elm327.ehAdaptadorObd(visto.nome) ||
-                    visto.endereco == salvo ||
-                    visto.servicosCurtos.any { it in Elm327.SERVICOS_OBD }
+
+            // Bluetooth desligado: espera você ligar, dentro do mesmo prazo, avisando o motivo.
+            if (!Obd2Permissoes.bluetoothLigado(contexto)) {
+                if (!semBluetooth) {
+                    semBluetooth = true
+                    Obd2Estado.registrar("Bluetooth desligado; esperando ligar")
+                    Obd2Estado.estado.value = EstadoObd2.Procurando(inicioBusca, limiteMs, reconectando, semBluetooth = true)
+                }
+                delay(1_000)
+                continue
             }
+            if (semBluetooth) {
+                semBluetooth = false
+                Obd2Estado.registrar("Bluetooth ligado de novo")
+                Obd2Estado.estado.value = EstadoObd2.Procurando(inicioBusca, limiteMs, reconectando)
+            }
+
+            // A busca vai em trechos de até 10 s: assim percebe se o Bluetooth foi desligado no meio dela.
+            val resultado = try {
+                coroutineScope {
+                    val busca = async {
+                        transporte.procurar(minOf(restante, 10_000L)) { visto ->
+                            registrarVisto(visto)
+                            Elm327.ehAdaptadorObd(visto.nome) ||
+                                visto.endereco == salvo ||
+                                visto.servicosCurtos.any { it in Elm327.SERVICOS_OBD }
+                        }
+                    }
+                    buscaAtual = busca
+                    busca.await()
+                }
+            } catch (e: CancellationException) {
+                buscaAtual = null
+                if (!coroutineContext.isActive) throw e
+                Obd2Estado.registrar("App de volta à tela; procurando de novo agora")
+                continue
+            }
+            buscaAtual = null
             if (resultado.dispositivo != null) return resultado.dispositivo
-            if (resultado.erroScan == null) return null // o tempo acabou sem achar
+            if (resultado.erroScan == null) continue // este trecho acabou sem achar; o prazo total é conferido no topo
             // A busca falhou (por exemplo, "muito frequente"): espera um pouco e tenta de novo dentro do prazo.
             delay(5_000)
         }
@@ -236,7 +296,7 @@ class MotorObd2(
 
         // 1) Espera a central do carro responder ao "0100".
         while (true) {
-            if (!transporte.estaAberto) return FimDaLeitura.CONEXAO_PERDIDA
+            if (!transporte.estaAberto || !Obd2Permissoes.bluetoothLigado(contexto)) return FimDaLeitura.CONEXAO_PERDIDA
             Obd2Estado.estado.value = EstadoObd2.Conectado(nome, protocolo, carroRespondendo = false)
             val r = transporte.comando("0100", 15_000)
             val linhas = Elm327.limpar(r.texto)
@@ -277,7 +337,7 @@ class MotorObd2(
         var leitura = LeituraObd2()
 
         while (coroutineContext.isActive) {
-            if (!transporte.estaAberto) return FimDaLeitura.CONEXAO_PERDIDA
+            if (!transporte.estaAberto || !Obd2Permissoes.bluetoothLigado(contexto)) return FimDaLeitura.CONEXAO_PERDIDA
 
             var algumDado = false
             var algumaResposta = false
@@ -304,7 +364,7 @@ class MotorObd2(
             Obd2Estado.leitura.value = leitura
             if (algumDado) gravar(leitura)
 
-            if (!transporte.estaAberto) return FimDaLeitura.CONEXAO_PERDIDA
+            if (!transporte.estaAberto || !Obd2Permissoes.bluetoothLigado(contexto)) return FimDaLeitura.CONEXAO_PERDIDA
             if (ciclosMudos >= 5) return FimDaLeitura.ADAPTADOR_MUDO
             if (buscaExpirada(ultimoDadoDoCarro, agora)) return FimDaLeitura.CARRO_SEM_RESPOSTA
             delay(1_000)
@@ -425,17 +485,50 @@ class MotorObd2(
         private const val CHAVE_ENDERECO = "endereco"
 
         /** Monta o texto do relatório de conexão com tudo o que o app sabe agora. */
-        fun relatorioAtual(versaoApp: String): String {
+        suspend fun relatorioAtual(contexto: Context, versaoApp: String): String {
             val info = Obd2Estado.info.value
             val estado = Obd2Estado.estado.value
             val formato = SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.US)
             val descricaoEstado = when (estado) {
                 is EstadoObd2.Inativo -> "Ainda não tentou"
-                is EstadoObd2.Procurando -> "Procurando"
+                is EstadoObd2.Procurando -> when {
+                    estado.semBluetooth -> "Bluetooth desligado, esperando ligar"
+                    estado.reconectando -> "Reconectando (a conexão caiu)"
+                    else -> "Procurando"
+                }
                 is EstadoObd2.Conectando -> "Conectando (${estado.nome ?: "sem nome"})"
                 is EstadoObd2.Conectado ->
                     if (estado.carroRespondendo) "Conectado, carro respondendo" else "Conectado, carro sem resposta"
                 is EstadoObd2.Parado -> "Parado: ${estado.motivo}" + (estado.detalhe?.let { " ($it)" } ?: "")
+            }
+            val hora = SimpleDateFormat("HH:mm", Locale.US)
+            val resumos = try {
+                withContext(Dispatchers.IO) {
+                    val dao = ObdBanco.obter(contexto).dao()
+                    dao.ultimasSessoes(10).map { sessao ->
+                        val r = dao.resumoDaSessao(sessao.id)
+                        formatarResumo(
+                            ResumoDeSessao(
+                                id = sessao.id,
+                                inicioMs = sessao.inicioMs,
+                                fimMs = sessao.fimMs,
+                                amostras = r.total,
+                                amostrasMovendo = r.movendo ?: 0,
+                                velMediaKmh = r.velMedia,
+                                velMediaMovendoKmh = r.velMediaMovendo,
+                                velMaxKmh = r.velMax,
+                                rpmMax = r.rpmMax,
+                                pedalMinPct = r.pedalMin,
+                                pedalMaxPct = r.pedalMax,
+                                cargaMaxPct = r.cargaMax,
+                                mafMedioGs = r.mafMedio,
+                                mafMaxGs = r.mafMax,
+                            ),
+                        ) { hora.format(Date(it)) }
+                    }
+                }
+            } catch (e: Exception) {
+                listOf("  (não consegui ler as sessões: ${e.javaClass.simpleName})")
             }
             return montarRelatorio(
                 DadosRelatorio(
@@ -453,6 +546,7 @@ class MotorObd2(
                     ultimaLeitura = Obd2Estado.leitura.value,
                     amostrasGravadas = info.amostrasGravadas,
                     dispositivosVistos = info.dispositivosVistos,
+                    resumosSessoes = resumos,
                     eventos = Obd2Estado.eventosRecentes(),
                 ),
             )

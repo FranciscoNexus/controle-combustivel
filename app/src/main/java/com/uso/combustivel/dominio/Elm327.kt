@@ -8,6 +8,9 @@ package com.uso.combustivel.dominio
 /** Tempo máximo procurando o adaptador (ou esperando o carro responder) antes de parar sozinho: 2 minutos. */
 const val TEMPO_BUSCA_MS = 120_000L
 
+/** Tempo tentando reconectar depois de PERDER a conexão sem o usuário mandar parar: 10 minutos. */
+const val TEMPO_RECONEXAO_MS = 600_000L
+
 fun buscaExpirada(inicioMs: Long, agoraMs: Long, limiteMs: Long = TEMPO_BUSCA_MS): Boolean =
     agoraMs - inicioMs >= limiteMs
 
@@ -25,6 +28,9 @@ enum class MotivoParada {
     /** O adaptador conectou, mas o carro não respondeu em 2 minutos (ignição desligada?). */
     CARRO_SEM_RESPOSTA,
 
+    /** A conexão caiu (sem o usuário mandar parar) e o adaptador não voltou em 10 minutos. */
+    CONEXAO_PERDIDA,
+
     /** O usuário mandou parar a gravação. */
     PARADO_PELO_USUARIO,
 
@@ -37,7 +43,16 @@ sealed interface EstadoObd2 {
     /** Ainda não tentou nesta abertura do app. */
     data object Inativo : EstadoObd2
 
-    data class Procurando(val inicioMs: Long) : EstadoObd2
+    /**
+     * [limiteMs] é quanto tempo a busca dura (2 min ao abrir, 10 min depois de perder a conexão).
+     * [reconectando] = a conexão estava funcionando e caiu. [semBluetooth] = o Bluetooth do celular está desligado.
+     */
+    data class Procurando(
+        val inicioMs: Long,
+        val limiteMs: Long = TEMPO_BUSCA_MS,
+        val reconectando: Boolean = false,
+        val semBluetooth: Boolean = false,
+    ) : EstadoObd2
 
     data class Conectando(val nome: String?) : EstadoObd2
 
@@ -239,6 +254,42 @@ object Elm327 {
 }
 
 /** Tudo o que entra no relatório de conexão (para o usuário copiar e mandar). */
+/** Números de uma sessão de gravação (um trecho em que o app ficou conectado ao carro). */
+data class ResumoDeSessao(
+    val id: Long,
+    val inicioMs: Long,
+    val fimMs: Long?,
+    val amostras: Int,
+    val amostrasMovendo: Int,
+    val velMediaKmh: Double?,
+    val velMediaMovendoKmh: Double?,
+    val velMaxKmh: Double?,
+    val rpmMax: Double?,
+    val pedalMinPct: Double?,
+    val pedalMaxPct: Double?,
+    val cargaMaxPct: Double?,
+    val mafMedioGs: Double?,
+    val mafMaxGs: Double?,
+)
+
+/** Uma linha de texto com o resumo da sessão, para o relatório de conexão. [hora] formata um instante (HH:mm). */
+fun formatarResumo(r: ResumoDeSessao, hora: (Long) -> String): String {
+    fun n(v: Double?, casas: Int = 0): String =
+        if (v == null) "—" else String.format(java.util.Locale.US, "%.${casas}f", v)
+    val fim = r.fimMs
+    val periodo = if (fim == null) {
+        "${hora(r.inicioMs)}–em andamento"
+    } else {
+        val min = ((fim - r.inicioMs) / 60_000L).coerceAtLeast(0L)
+        "${hora(r.inicioMs)}–${hora(fim)} ($min min)"
+    }
+    val movendo = if (r.amostras > 0) 100 * r.amostrasMovendo / r.amostras else 0
+    return "  Sessão ${r.id} | $periodo | ${r.amostras} amostras | " +
+        "vel média ${n(r.velMediaKmh)} (andando ${n(r.velMediaMovendoKmh)}) máx ${n(r.velMaxKmh)} km/h, em movimento $movendo% | " +
+        "rpm máx ${n(r.rpmMax)} | pedal ${n(r.pedalMinPct)}–${n(r.pedalMaxPct)}% | carga máx ${n(r.cargaMaxPct)}% | " +
+        "MAF médio ${n(r.mafMedioGs, 1)} máx ${n(r.mafMaxGs, 1)} g/s"
+}
+
 data class DadosRelatorio(
     val dataHora: String,
     val versaoApp: String,
@@ -254,6 +305,7 @@ data class DadosRelatorio(
     val ultimaLeitura: LeituraObd2,
     val amostrasGravadas: Int,
     val dispositivosVistos: List<String>,
+    val resumosSessoes: List<String>,
     val eventos: List<String>,
 )
 
@@ -281,6 +333,9 @@ fun montarRelatorio(d: DadosRelatorio): String = buildString {
     appendLine()
     appendLine("Serviços BLE do adaptador:")
     if (d.servicos.isEmpty()) appendLine("  —") else d.servicos.forEach { appendLine("  $it") }
+    appendLine()
+    appendLine("Resumo das últimas sessões gravadas:")
+    if (d.resumosSessoes.isEmpty()) appendLine("  —") else d.resumosSessoes.forEach { appendLine(it) }
     appendLine()
     appendLine("Dispositivos BLE vistos na busca:")
     if (d.dispositivosVistos.isEmpty()) appendLine("  —") else d.dispositivosVistos.forEach { appendLine("  $it") }

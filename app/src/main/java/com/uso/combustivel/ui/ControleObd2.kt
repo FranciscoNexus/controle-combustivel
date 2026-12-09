@@ -23,6 +23,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.uso.combustivel.dominio.EstadoObd2
+import com.uso.combustivel.dominio.MotivoParada
 import com.uso.combustivel.obd2.Obd2Estado
 import com.uso.combustivel.obd2.Obd2Permissoes
 import com.uso.combustivel.obd2.Obd2Servico
@@ -119,6 +120,7 @@ fun rememberControleObd2(buscarAoAbrir: Boolean): ControleObd2 {
     }
 
     // Ao abrir o app: se ainda não tentou nesta abertura, procura o adaptador (por no máximo 2 minutos).
+    // Ao voltar para a tela: reexibe a notificação, reinicia a busca em andamento e retoma paradas por falha.
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         versao++
         Obd2Servico.reexibirNotificacao(contexto)
@@ -129,6 +131,14 @@ fun rememberControleObd2(buscarAoAbrir: Boolean): ControleObd2 {
             } else if (Obd2Permissoes.bluetoothLigado(contexto)) {
                 Obd2Servico.iniciar(contexto)
             }
+        }
+        // Parou por falha (não por ordem sua): ao voltar para o app, tenta conectar de novo se o Bluetooth estiver ligado.
+        val atual = Obd2Estado.estado.value
+        if (buscaAutomatica && temBluetooth && atual is EstadoObd2.Parado &&
+            atual.motivo in setOf(MotivoParada.CARRO_SEM_RESPOSTA, MotivoParada.CONEXAO_PERDIDA, MotivoParada.ERRO) &&
+            Obd2Permissoes.concedidas(contexto) && Obd2Permissoes.bluetoothLigado(contexto)
+        ) {
+            Obd2Servico.iniciar(contexto)
         }
     }
 

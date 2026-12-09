@@ -67,6 +67,8 @@ class ServicoObd2 : Service() {
                 // O usuário pode ter arrastado a notificação para o lado: ao abrir o app, ela volta.
                 val m = motor
                 if (m != null && m.ativo) {
+                    // De volta à tela: se estava procurando o adaptador, recomeça a busca agora.
+                    m.reforcarBusca()
                     try {
                         val gerente = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                         gerente.notify(ID_NOTIFICACAO, montarNotificacao(Obd2Estado.estado.value))
@@ -151,8 +153,20 @@ class ServicoObd2 : Service() {
     private fun montarNotificacao(estado: EstadoObd2): Notification {
         val (titulo, texto, acaoRotulo, acao) = when (estado) {
             is EstadoObd2.Procurando -> Quatro(
-                getString(R.string.obd2_notificacao_procurando),
-                getString(R.string.obd2_notificacao_procurando_texto),
+                getString(
+                    when {
+                        estado.semBluetooth -> R.string.obd2_notificacao_sem_bluetooth
+                        estado.reconectando -> R.string.obd2_notificacao_reconectando
+                        else -> R.string.obd2_notificacao_procurando
+                    },
+                ),
+                getString(
+                    when {
+                        estado.semBluetooth -> R.string.obd2_notificacao_sem_bluetooth_texto
+                        estado.reconectando -> R.string.obd2_notificacao_reconectando_texto
+                        else -> R.string.obd2_notificacao_procurando_texto
+                    },
+                ),
                 getString(R.string.obd2_cancelar),
                 ACAO_CANCELAR,
             )

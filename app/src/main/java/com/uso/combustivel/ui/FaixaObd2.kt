@@ -23,8 +23,13 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -34,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import com.uso.combustivel.R
 import com.uso.combustivel.dominio.EstadoObd2
 import com.uso.combustivel.dominio.MotivoParada
+import com.uso.combustivel.dominio.buscaRestanteMs
+import kotlinx.coroutines.delay
 
 /** Ícone de lupa que pulsa enquanto procura. A animação só existe enquanto a faixa está procurando. */
 @Composable
@@ -53,10 +60,41 @@ private fun LupaPulsante() {
     )
 }
 
+/** Tempo que ainda resta da busca, no formato m:ss (atualiza a cada segundo). */
+@Composable
+private fun restanteDaBusca(estado: EstadoObd2.Procurando): String {
+    var agora by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(estado.inicioMs, estado.limiteMs) {
+        while (true) {
+            agora = SystemClock.elapsedRealtime()
+            delay(1_000)
+        }
+    }
+    val segundos = (buscaRestanteMs(estado.inicioMs, agora, estado.limiteMs) + 999L) / 1000L
+    return "%d:%02d".format(segundos / 60, segundos % 60)
+}
+
+/** Esta parada é uma falha de conexão (e não algo que o próprio usuário pediu)? */
+fun paradaPorFalha(estado: EstadoObd2): Boolean =
+    estado is EstadoObd2.Parado && estado.motivo in setOf(
+        MotivoParada.NAO_ENCONTRADO,
+        MotivoParada.CARRO_SEM_RESPOSTA,
+        MotivoParada.CONEXAO_PERDIDA,
+        MotivoParada.ERRO,
+    )
+
 /** Texto que descreve o estado do OBD2 (usado na faixa e no cartão Conexão). */
 @Composable
 fun textoEstadoObd2(estado: EstadoObd2, controle: ControleObd2): String = when {
-    estado is EstadoObd2.Procurando -> stringResource(R.string.obd2_faixa_procurando)
+    estado is EstadoObd2.Procurando -> stringResource(
+        when {
+            estado.semBluetooth && estado.reconectando -> R.string.obd2_faixa_sem_bluetooth_reconectando
+            estado.semBluetooth -> R.string.obd2_faixa_sem_bluetooth_procurando
+            estado.reconectando -> R.string.obd2_faixa_reconectando
+            else -> R.string.obd2_faixa_procurando_tempo
+        },
+        restanteDaBusca(estado),
+    )
     estado is EstadoObd2.Conectando -> stringResource(R.string.obd2_faixa_conectando)
     estado is EstadoObd2.Conectado -> stringResource(
         if (estado.carroRespondendo) R.string.obd2_faixa_conectado else R.string.obd2_faixa_esperando_carro,
@@ -68,6 +106,7 @@ fun textoEstadoObd2(estado: EstadoObd2, controle: ControleObd2): String = when {
         MotivoParada.NAO_ENCONTRADO -> stringResource(R.string.obd2_faixa_nao_encontrado)
         MotivoParada.CANCELADO -> stringResource(R.string.obd2_faixa_cancelado)
         MotivoParada.CARRO_SEM_RESPOSTA -> stringResource(R.string.obd2_faixa_carro_sem_resposta)
+        MotivoParada.CONEXAO_PERDIDA -> stringResource(R.string.obd2_faixa_conexao_perdida)
         MotivoParada.PARADO_PELO_USUARIO -> stringResource(R.string.obd2_faixa_parado)
         MotivoParada.ERRO -> stringResource(R.string.obd2_faixa_erro, estado.detalhe ?: "")
     }
@@ -76,23 +115,39 @@ fun textoEstadoObd2(estado: EstadoObd2, controle: ControleObd2): String = when {
 
 /**
  * Faixa fina logo abaixo do cabeçalho.
- * - Nas abas Início, Abastecer e Histórico: aparece só enquanto procura ou conecta (animação + X para cancelar).
- * - Na aba OBD2: mostra o estado em qualquer situação (sem botões; Conectar e Parar ficam no cartão Conexão).
+ * - Aba Início: aparece enquanto procura ou reconecta (animação, motivo, tempo e X para cancelar). Se não conectou,
+ *   mostra o motivo até o usuário tocar em dispensar. Depois de conectar, some.
+ * - Aba OBD2: mostra o estado em qualquer situação, e o erro de conexão fica fixo (sem botões; Conectar e Parar
+ *   ficam no cartão Conexão).
+ * - Abas Abastecer e Histórico: não aparece.
  */
 @Composable
 fun FaixaObd2(
     estado: EstadoObd2,
     controle: ControleObd2,
+    naAbaInicio: Boolean,
     naAbaObd2: Boolean,
+    erroDispensado: Boolean,
+    aoDispensarErro: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val procurando = estado is EstadoObd2.Procurando || estado is EstadoObd2.Conectando
     val conectado = estado is EstadoObd2.Conectado
-    if (!procurando && !naAbaObd2) return
+    // Falha: não conectou por um motivo (Bluetooth desligado, sem permissão, não achou, carro sem resposta...).
+    val falha = !procurando && !conectado &&
+        (paradaPorFalha(estado) || (estado is EstadoObd2.Inativo && controle.status != StatusSistemaObd2.OK))
+
+    val mostrar = when {
+        naAbaObd2 -> true
+        naAbaInicio -> procurando || (falha && !erroDispensado)
+        else -> false
+    }
+    if (!mostrar) return
 
     val texto = textoEstadoObd2(estado, controle)
-    val aviso = !procurando && !conectado && controle.status != StatusSistemaObd2.OK
+    val aviso = falha
     val emAtividade = procurando || conectado
+    val podeDispensar = falha && !naAbaObd2
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -142,16 +197,22 @@ fun FaixaObd2(
                         .weight(1f)
                         .padding(vertical = 12.dp),
                 )
-                if (procurando) {
-                    IconButton(onClick = controle.acoes.cancelar) {
+                when {
+                    procurando -> IconButton(onClick = controle.acoes.cancelar) {
                         Icon(
                             imageVector = Icons.Filled.Close,
                             contentDescription = stringResource(R.string.obd2_cancelar),
                             tint = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
                     }
-                } else {
-                    Spacer(Modifier.width(12.dp))
+                    podeDispensar -> IconButton(onClick = aoDispensarErro) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = stringResource(R.string.obd2_dispensar),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    else -> Spacer(Modifier.width(12.dp))
                 }
             }
             if (procurando) {
