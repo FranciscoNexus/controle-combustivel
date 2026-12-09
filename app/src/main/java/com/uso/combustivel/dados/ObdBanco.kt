@@ -10,6 +10,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import com.uso.combustivel.dominio.AmostraConsumo
 
 /**
  * Gravações do OBD2. Ficam num banco SEPARADO (bordo_obd.db) para nunca mexer nos abastecimentos
@@ -87,6 +88,13 @@ interface ObdDao {
             "FROM amostras_obd WHERE sessaoId = :id",
     )
     fun resumoDaSessao(id: Long): ResumoAmostras
+
+    /** Leituras entre dois instantes (exclusive o início), só as colunas da conta de consumo. */
+    @Query(
+        "SELECT instanteMs, velocidadeKmh, mafGs FROM amostras_obd " +
+            "WHERE instanteMs > :deMs AND instanteMs <= :ateMs ORDER BY instanteMs",
+    )
+    fun amostrasConsumo(deMs: Long, ateMs: Long): List<AmostraConsumo>
 
     @Insert
     fun inserirAmostra(amostra: AmostraObdEntity): Long

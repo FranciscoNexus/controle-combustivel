@@ -74,7 +74,6 @@ private val secoesObd2 = listOf(
         listOf(
             R.string.obd2_item_viagens,
             R.string.obd2_item_consumo_viagem,
-            R.string.obd2_item_calibrar_consumo,
         ),
     ),
 )
@@ -121,6 +120,8 @@ fun TelaObd2(controle: ControleObd2, modifier: Modifier = Modifier) {
         )
 
         CartaoPainelObd2(leitura = leitura, ativo = estado is EstadoObd2.Conectado)
+
+        CartoesConsumoObd2(conectado = estado is EstadoObd2.Conectado, versaoApp = versao)
 
         for (secao in secoesObd2) {
             Card(
@@ -319,7 +320,7 @@ private fun CartaoPainelObd2(leitura: LeituraObd2, ativo: Boolean) {
 }
 
 @Composable
-private fun LinhaObd2(rotulo: String, valor: String) {
+internal fun LinhaObd2(rotulo: String, valor: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
