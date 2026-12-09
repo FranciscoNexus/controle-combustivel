@@ -181,11 +181,8 @@
     <string name="obd2_item_consumo">Consumo instantâneo estimado</string>
 
     <string name="obd2_diagnostico_titulo">Diagnóstico</string>
-    <string name="obd2_diagnostico_desc">Falhas registradas pela central do motor.</string>
-    <string name="obd2_item_falhas">Falhas armazenadas (códigos DTC)</string>
-    <string name="obd2_item_falhas_pendentes">Falhas pendentes</string>
+    <string name="obd2_diagnostico_desc">Mais informações da central do motor.</string>
     <string name="obd2_item_dados_congelados">Dados congelados no momento da falha</string>
-    <string name="obd2_item_apagar_falhas">Apagar falhas</string>
 
     <string name="obd2_injecao_titulo">Injeção e emissões</string>
     <string name="obd2_injecao_desc">Como o motor está queimando o combustível.</string>
@@ -445,4 +442,41 @@
     <string name="obd2_ajuda_titulo">Como funciona o OBD2</string>
     <string name="obd2_painel_pedal">Acelerador (pedal)</string>
     <string name="obd2_painel_borboleta">Borboleta</string>
+
+    <!-- Falhas do carro (DTC) -->
+    <string name="obd2_falhas_titulo">Falhas do carro (motor)</string>
+    <string name="obd2_falhas_desc">Lê as falhas registradas pela central do motor. Outros módulos (carroceria, direção, ABS) ainda não são lidos.</string>
+    <string name="obd2_falhas_ler">Ler falhas</string>
+    <string name="obd2_falhas_lendo">Lendo…</string>
+    <string name="obd2_falhas_apagando">Apagando…</string>
+    <string name="obd2_falhas_conecte">Conecte ao carro, com a ignição ligada, para ler as falhas.</string>
+    <string name="obd2_falhas_luz">Luz de injeção</string>
+    <string name="obd2_falhas_luz_acesa">Acesa</string>
+    <string name="obd2_falhas_luz_apagada">Apagada</string>
+    <string name="obd2_falhas_armazenadas">Armazenadas</string>
+    <string name="obd2_falhas_pendentes">Pendentes</string>
+    <string name="obd2_falhas_pendentes_desc">Vistas pela central, mas ainda não confirmadas.</string>
+    <string name="obd2_falhas_permanentes">Permanentes</string>
+    <string name="obd2_falhas_permanentes_desc">Só saem sozinhas, depois que o carro confirma que o defeito sumiu.</string>
+    <string name="obd2_falhas_nenhuma">Nenhuma falha</string>
+    <string name="obd2_falhas_nenhuma_curta">nenhuma falha armazenada</string>
+    <string name="obd2_falhas_nao_informa">O carro não informa esta lista</string>
+    <string name="obd2_falhas_lido_em">Lido em %1$s</string>
+    <string name="obd2_falhas_apagadas">Apagadas às %1$s (eram %2$d). Confira acima se alguma voltou.</string>
+    <string name="obd2_falhas_ultima_limpeza">Última limpeza feita pelo app: %1$s — %2$s</string>
+    <string name="obd2_falhas_apagar">Apagar falhas</string>
+    <string name="obd2_falhas_copiar">Copiar relatório de falhas</string>
+    <string name="obd2_falhas_copiado">Relatório de falhas copiado</string>
+    <string name="obd2_falhas_continuar">Continuar</string>
+    <string name="obd2_falhas_cancelar">Cancelar</string>
+    <string name="obd2_falhas_apagar_agora">Apagar agora</string>
+    <string name="obd2_falhas_apagar_titulo1">Apagar as falhas?</string>
+    <string name="obd2_falhas_apagar_texto1">Isto apaga as falhas armazenadas e pendentes da central do motor, apaga os dados congelados e desliga a luz de injeção. Também zera os testes de emissões do carro, que levam alguns dias de uso para voltar ao normal.\n\nSe a causa não foi resolvida, a falha volta. O app guarda a lista que está sendo apagada.\n\nFaça com o carro parado e, de preferência, com o motor desligado e a ignição ligada.</string>
+    <string name="obd2_falhas_apagar_titulo2">Tem certeza?</string>
+    <string name="obd2_falhas_apagar_texto2">Não dá para desfazer. Apagar as falhas da central do motor agora?</string>
+    <string name="obd2_falhas_erro_conexao">A conexão caiu durante o pedido. Tente de novo quando reconectar.</string>
+    <string name="obd2_falhas_erro_sem_resposta">O carro não respondeu à lista de falhas. Confira se a ignição está ligada e tente de novo.</string>
+    <string name="obd2_falhas_erro_movimento">Pare o carro para apagar as falhas.</string>
+    <string name="obd2_falhas_erro_recusou">O carro recusou apagar. Desligue o motor, deixe a ignição ligada e tente de novo.</string>
+    <string name="obd2_falhas_erro_apagar_sem_resposta">O carro não respondeu ao pedido de apagar. Leia as falhas de novo para ver se apagou.</string>
 </resources>

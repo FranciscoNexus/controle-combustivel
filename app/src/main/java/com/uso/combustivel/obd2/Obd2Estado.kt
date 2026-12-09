@@ -1,7 +1,10 @@
 package com.uso.combustivel.obd2
 
+import com.uso.combustivel.dominio.EstadoFalhas
 import com.uso.combustivel.dominio.EstadoObd2
 import com.uso.combustivel.dominio.LeituraObd2
+import com.uso.combustivel.dominio.PedidoFalhas
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -28,6 +31,10 @@ object Obd2Estado {
     val leitura = MutableStateFlow(LeituraObd2())
     val info = MutableStateFlow(InfoObd2())
 
+    /** Falhas do motor (DTC): o que a tela mostra e o pedido que ela faz ao motor OBD2 (ler ou apagar). */
+    val falhas = MutableStateFlow<EstadoFalhas>(EstadoFalhas.Nada)
+    val pedidosFalhas = Channel<PedidoFalhas>(Channel.CONFLATED)
+
     private val eventos = ArrayDeque<String>()
     private val formato = SimpleDateFormat("HH:mm:ss", Locale.US)
 
@@ -52,5 +59,7 @@ object Obd2Estado {
         estado.value = EstadoObd2.Inativo
         leitura.value = LeituraObd2()
         info.value = InfoObd2()
+        falhas.value = EstadoFalhas.Nada
+        pedidosFalhas.tryReceive()
     }
 }

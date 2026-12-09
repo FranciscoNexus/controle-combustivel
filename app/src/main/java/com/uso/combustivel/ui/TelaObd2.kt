@@ -43,10 +43,7 @@ private val secoesObd2 = listOf(
         R.string.obd2_diagnostico_titulo,
         R.string.obd2_diagnostico_desc,
         listOf(
-            R.string.obd2_item_falhas,
-            R.string.obd2_item_falhas_pendentes,
             R.string.obd2_item_dados_congelados,
-            R.string.obd2_item_apagar_falhas,
         ),
     ),
     SecaoObd2(
@@ -122,6 +119,8 @@ fun TelaObd2(controle: ControleObd2, modifier: Modifier = Modifier) {
         CartaoPainelObd2(leitura = leitura, ativo = estado is EstadoObd2.Conectado)
 
         CartoesConsumoObd2(conectado = estado is EstadoObd2.Conectado, versaoApp = versao)
+
+        CartaoFalhasObd2(conectado = estado, versaoApp = versao)
 
         for (secao in secoesObd2) {
             Card(

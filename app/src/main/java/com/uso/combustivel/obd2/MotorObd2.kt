@@ -6,7 +6,16 @@ import android.os.SystemClock
 import com.uso.combustivel.dados.AmostraObdEntity
 import com.uso.combustivel.dados.ObdBanco
 import com.uso.combustivel.dados.SessaoObdEntity
+import com.uso.combustivel.dominio.Dtc
 import com.uso.combustivel.dominio.Elm327
+import com.uso.combustivel.dominio.ErroFalhas
+import com.uso.combustivel.dominio.EstadoFalhas
+import com.uso.combustivel.dominio.LeituraFalhas
+import com.uso.combustivel.dominio.ModoFalhas
+import com.uso.combustivel.dominio.PedidoFalhas
+import com.uso.combustivel.dominio.ResultadoApagar
+import com.uso.combustivel.dominio.ResultadoFalhas
+import com.uso.combustivel.dominio.formatarLimpeza
 import com.uso.combustivel.dominio.EstadoObd2
 import com.uso.combustivel.dominio.LeituraObd2
 import com.uso.combustivel.dominio.MotivoParada
@@ -82,6 +91,7 @@ class MotorObd2(
         if (ativo) return
         motivoPedido = null
         reiniciarAoTerminar = false
+        Obd2Estado.pedidosFalhas.tryReceive()
         job = escopo.launch(Dispatchers.Default) {
             try {
                 executar()
@@ -100,6 +110,10 @@ class MotorObd2(
                     val atual = Obd2Estado.estado.value
                     if (atual !is EstadoObd2.Parado && atual !is EstadoObd2.Inativo) {
                         Obd2Estado.estado.value = EstadoObd2.Parado(MotivoParada.ERRO, "Leitura interrompida")
+                    }
+                    val falha = Obd2Estado.falhas.value
+                    if (falha is EstadoFalhas.Lendo || falha is EstadoFalhas.Apagando) {
+                        Obd2Estado.falhas.value = EstadoFalhas.Erro(ErroFalhas.SEM_CONEXAO)
                     }
                     Obd2Estado.registrar("Leitura encerrada")
                     if (reiniciarAoTerminar) Obd2Estado.reiniciar()
@@ -363,6 +377,7 @@ class MotorObd2(
 
             Obd2Estado.leitura.value = leitura
             if (algumDado) gravar(leitura)
+            atenderPedidoFalhas(leitura)
 
             if (!transporte.estaAberto || !Obd2Permissoes.bluetoothLigado(contexto)) return FimDaLeitura.CONEXAO_PERDIDA
             if (ciclosMudos >= 5) return FimDaLeitura.ADAPTADOR_MUDO
@@ -370,6 +385,82 @@ class MotorObd2(
             delay(1_000)
         }
         return FimDaLeitura.CONEXAO_PERDIDA
+    }
+
+
+    // ------------------------------------------------------------------ falhas do motor (DTC)
+
+    /** Atende, entre um ciclo de leitura e outro, o pedido de ler ou apagar falhas feito na tela. */
+    private suspend fun atenderPedidoFalhas(leitura: LeituraObd2) {
+        val pedido = Obd2Estado.pedidosFalhas.tryReceive().getOrNull() ?: return
+        when (pedido) {
+            PedidoFalhas.LER -> {
+                Obd2Estado.falhas.value = EstadoFalhas.Lendo
+                Obd2Estado.falhas.value = lerFalhas()
+            }
+            PedidoFalhas.APAGAR -> apagarFalhas(leitura)
+        }
+    }
+
+    private suspend fun listaDeFalhas(modo: ModoFalhas, can: Boolean): LeituraFalhas {
+        val r = transporte.comando(modo.comando, 8_000)
+        Obd2Estado.registrar("${modo.comando} -> ${resumir(r.texto)}")
+        return Dtc.interpretar(Elm327.limpar(r.texto), modo.servicoResposta, can)
+    }
+
+    private suspend fun lerFalhas(apagadoEmMs: Long? = null, apagadasAntes: Int = 0): EstadoFalhas {
+        val can = Dtc.protocoloEhCan(protocolo)
+        val armazenadas = listaDeFalhas(ModoFalhas.ARMAZENADAS, can)
+        if (armazenadas !is LeituraFalhas.Codigos) {
+            Obd2Estado.registrar("Falhas: o carro não respondeu à lista de armazenadas")
+            return EstadoFalhas.Erro(ErroFalhas.CARRO_NAO_RESPONDEU)
+        }
+        val pendentes = listaDeFalhas(ModoFalhas.PENDENTES, can)
+        val permanentes = listaDeFalhas(ModoFalhas.PERMANENTES, can)
+        val mil = transporte.comando("0101", 3_000)
+        val status = Dtc.statusMil(Elm327.bytesDoPid(Elm327.limpar(mil.texto), 0x01))
+        val resultado = ResultadoFalhas(
+            lidoEmMs = System.currentTimeMillis(),
+            mil = status,
+            armazenadas = armazenadas.lista,
+            pendentes = (pendentes as? LeituraFalhas.Codigos)?.lista,
+            permanentes = (permanentes as? LeituraFalhas.Codigos)?.lista,
+            apagadoEmMs = apagadoEmMs,
+            apagadasAntes = apagadasAntes,
+        )
+        Obd2Estado.registrar(
+            "Falhas lidas: ${resultado.armazenadas?.size ?: 0} armazenadas, " +
+                "${resultado.pendentes?.size ?: "?"} pendentes, ${resultado.permanentes?.size ?: "?"} permanentes",
+        )
+        return EstadoFalhas.Pronto(resultado)
+    }
+
+    /** Só apaga com o carro parado. Guarda a lista antes, apaga (modo 04) e lê de novo para confirmar. */
+    private suspend fun apagarFalhas(leitura: LeituraObd2) {
+        val anterior = (Obd2Estado.falhas.value as? EstadoFalhas.Pronto)?.resultado
+        if ((leitura.velocidadeKmh ?: 0.0) > 0.0) {
+            Obd2Estado.registrar("Apagar falhas recusado: carro em movimento")
+            Obd2Estado.falhas.value = EstadoFalhas.Erro(ErroFalhas.CARRO_EM_MOVIMENTO, anterior)
+            return
+        }
+        Obd2Estado.falhas.value = EstadoFalhas.Apagando
+        // Guarda a lista que vai ser apagada (para você poder consultar depois).
+        val antes = anterior?.armazenadas ?: emptyList()
+        val agora = System.currentTimeMillis()
+        preferencias.edit().putString(CHAVE_LIMPEZA, formatarLimpeza(agora, antes)).apply()
+
+        val r = transporte.comando("04", 8_000)
+        Obd2Estado.registrar("04 -> ${resumir(r.texto)}")
+        when (Dtc.interpretarApagar(Elm327.limpar(r.texto))) {
+            ResultadoApagar.APAGADO -> {
+                delay(1_500)
+                Obd2Estado.falhas.value = lerFalhas(apagadoEmMs = agora, apagadasAntes = antes.size)
+            }
+            ResultadoApagar.RECUSADO ->
+                Obd2Estado.falhas.value = EstadoFalhas.Erro(ErroFalhas.RECUSOU_APAGAR, anterior)
+            ResultadoApagar.SEM_RESPOSTA ->
+                Obd2Estado.falhas.value = EstadoFalhas.Erro(ErroFalhas.SEM_RESPOSTA_APAGAR, anterior)
+        }
     }
 
     // ------------------------------------------------------------------ gravação
@@ -483,6 +574,9 @@ class MotorObd2(
 
     companion object {
         private const val CHAVE_ENDERECO = "endereco"
+
+        /** Onde fica guardada a lista de falhas da última limpeza (texto "ms;P0133,P0420"). */
+        const val CHAVE_LIMPEZA = "ultima_limpeza_falhas"
 
         /** Monta o texto do relatório de conexão com tudo o que o app sabe agora. */
         suspend fun relatorioAtual(contexto: Context, versaoApp: String): String {
