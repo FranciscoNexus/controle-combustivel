@@ -57,7 +57,10 @@ data class LeituraObd2(
     val velocidadeKmh: Double? = null,
     val tempAguaC: Double? = null,
     val cargaPct: Double? = null,
+    /** Posição da borboleta (PID 11). Não marca 0% com o pé fora do pedal. */
     val aceleradorPct: Double? = null,
+    /** Posição real do pedal do acelerador (PID 49): 0% com o pé fora. */
+    val pedalPct: Double? = null,
     val tempArC: Double? = null,
     val mapKpa: Double? = null,
     val mafGs: Double? = null,
@@ -69,7 +72,7 @@ data class LeituraObd2(
 ) {
     /** Verdadeiro se pelo menos um dado do carro (não do adaptador) foi lido. */
     fun temDadoDoCarro(): Boolean = listOf(
-        rpm, velocidadeKmh, tempAguaC, cargaPct, aceleradorPct, tempArC,
+        rpm, velocidadeKmh, tempAguaC, cargaPct, aceleradorPct, pedalPct, tempArC,
         mapKpa, mafGs, nivelCombustivelPct, tensaoModuloV, consumoLh,
     ).any { it != null }
 }
@@ -89,10 +92,11 @@ object Elm327 {
     const val PID_NIVEL_COMBUSTIVEL = 0x2F
     const val PID_TENSAO_MODULO = 0x42
     const val PID_CONSUMO = 0x5E
+    const val PID_PEDAL = 0x49
 
     /** Ordem em que o painel pergunta os PIDs (os que o carro não suporta são pulados). */
     val PIDS_PAINEL = listOf(
-        PID_RPM, PID_VELOCIDADE, PID_TEMP_AGUA, PID_CARGA, PID_ACELERADOR,
+        PID_RPM, PID_VELOCIDADE, PID_TEMP_AGUA, PID_CARGA, PID_PEDAL, PID_ACELERADOR,
         PID_TEMP_AR, PID_MAP, PID_MAF, PID_NIVEL_COMBUSTIVEL, PID_TENSAO_MODULO, PID_CONSUMO,
     )
 
@@ -149,7 +153,7 @@ object Elm327 {
         val dois = dados.size >= 2
         val um = dados.isNotEmpty()
         return when (pid) {
-            PID_CARGA, PID_ACELERADOR, PID_NIVEL_COMBUSTIVEL -> if (um) b(dados, 0) * 100.0 / 255.0 else null
+            PID_CARGA, PID_ACELERADOR, PID_PEDAL, PID_NIVEL_COMBUSTIVEL -> if (um) b(dados, 0) * 100.0 / 255.0 else null
             PID_TEMP_AGUA, PID_TEMP_AR -> if (um) b(dados, 0) - 40.0 else null
             PID_MAP, PID_VELOCIDADE -> if (um) b(dados, 0).toDouble() else null
             PID_RPM -> if (dois) (b(dados, 0) * 256 + b(dados, 1)) / 4.0 else null
@@ -167,6 +171,7 @@ object Elm327 {
         PID_TEMP_AGUA -> leitura.copy(tempAguaC = valor)
         PID_CARGA -> leitura.copy(cargaPct = valor)
         PID_ACELERADOR -> leitura.copy(aceleradorPct = valor)
+        PID_PEDAL -> leitura.copy(pedalPct = valor)
         PID_TEMP_AR -> leitura.copy(tempArC = valor)
         PID_MAP -> leitura.copy(mapKpa = valor)
         PID_MAF -> leitura.copy(mafGs = valor)
@@ -271,7 +276,7 @@ fun montarRelatorio(d: DadosRelatorio): String = buildString {
     appendLine()
     val l = d.ultimaLeitura
     appendLine("Última leitura: rpm=${l.rpm} vel=${l.velocidadeKmh} agua=${l.tempAguaC} carga=${l.cargaPct} " +
-        "acel=${l.aceleradorPct} ar=${l.tempArC} map=${l.mapKpa} maf=${l.mafGs} nivel=${l.nivelCombustivelPct} " +
+        "borboleta=${l.aceleradorPct} pedal=${l.pedalPct} ar=${l.tempArC} map=${l.mapKpa} maf=${l.mafGs} nivel=${l.nivelCombustivelPct} " +
         "tensaoECU=${l.tensaoModuloV} consumoLh=${l.consumoLh}")
     appendLine()
     appendLine("Serviços BLE do adaptador:")

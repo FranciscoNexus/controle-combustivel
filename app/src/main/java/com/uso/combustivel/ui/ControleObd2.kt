@@ -121,6 +121,7 @@ fun rememberControleObd2(buscarAoAbrir: Boolean): ControleObd2 {
     // Ao abrir o app: se ainda não tentou nesta abertura, procura o adaptador (por no máximo 2 minutos).
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         versao++
+        Obd2Servico.reexibirNotificacao(contexto)
         if (buscaAutomatica && temBluetooth && Obd2Estado.estado.value is EstadoObd2.Inativo) {
             if (!Obd2Permissoes.concedidas(contexto)) {
                 // Na primeira abertura pede a permissão; nas seguintes só a faixa avisa.

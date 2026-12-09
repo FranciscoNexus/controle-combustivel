@@ -92,7 +92,11 @@ fun BordoApp(abaPedida: String? = null, aoAtenderPedido: () -> Unit = {}) {
         topBar = {
             Column {
                 Cabecalho(titulo = titulo, aoAbrirConfiguracoes = { mostrandoConfiguracoes = true })
-                FaixaObd2(estado = estadoObd2, controle = controleObd2)
+                FaixaObd2(
+                    estado = estadoObd2,
+                    controle = controleObd2,
+                    naAbaObd2 = abas[abaAtual] == Aba.OBD2,
+                )
             }
         },
         bottomBar = {

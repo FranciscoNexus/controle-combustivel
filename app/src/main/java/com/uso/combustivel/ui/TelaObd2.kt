@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -23,7 +25,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.uso.combustivel.dominio.EstadoObd2
 import com.uso.combustivel.dominio.LeituraObd2
-import com.uso.combustivel.dominio.MotivoParada
 import com.uso.combustivel.obd2.MotorObd2
 import com.uso.combustivel.obd2.Obd2Estado
 import androidx.compose.ui.Alignment
@@ -100,20 +101,6 @@ fun TelaObd2(controle: ControleObd2, modifier: Modifier = Modifier) {
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            ),
-        ) {
-            Text(
-                text = stringResource(R.string.obd2_intro),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(16.dp),
-            )
-        }
-
         CartaoConexaoObd2(
             estado = estado,
             adaptador = info.adaptador,
@@ -181,21 +168,8 @@ private fun CartaoConexaoObd2(
     aoCopiar: () -> Unit,
     controle: ControleObd2,
 ) {
-    val textoEstado = when (estado) {
-        is EstadoObd2.Inativo -> stringResource(R.string.obd2_faixa_desconectado)
-        is EstadoObd2.Procurando -> stringResource(R.string.obd2_faixa_procurando)
-        is EstadoObd2.Conectando -> stringResource(R.string.obd2_faixa_conectando)
-        is EstadoObd2.Conectado -> stringResource(
-            if (estado.carroRespondendo) R.string.obd2_faixa_conectado else R.string.obd2_faixa_esperando_carro,
-        )
-        is EstadoObd2.Parado -> when (estado.motivo) {
-            MotivoParada.NAO_ENCONTRADO -> stringResource(R.string.obd2_faixa_nao_encontrado)
-            MotivoParada.CANCELADO -> stringResource(R.string.obd2_faixa_cancelado)
-            MotivoParada.CARRO_SEM_RESPOSTA -> stringResource(R.string.obd2_faixa_carro_sem_resposta)
-            MotivoParada.PARADO_PELO_USUARIO -> stringResource(R.string.obd2_faixa_parado)
-            MotivoParada.ERRO -> stringResource(R.string.obd2_faixa_erro, estado.detalhe ?: "")
-        }
-    }
+    val textoEstado = textoEstadoObd2(estado, controle)
+    var mostrandoAjuda by remember { mutableStateOf(false) }
     val procurando = estado is EstadoObd2.Procurando || estado is EstadoObd2.Conectando
     val conectado = estado is EstadoObd2.Conectado
 
@@ -204,11 +178,24 @@ private fun CartaoConexaoObd2(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = stringResource(R.string.obd2_cartao_conexao_titulo),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.obd2_cartao_conexao_titulo),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                IconButton(onClick = { mostrandoAjuda = true }) {
+                    Text(
+                        text = "?",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
             LinhaObd2(stringResource(R.string.obd2_linha_estado), textoEstado)
             LinhaObd2(stringResource(R.string.obd2_linha_adaptador), adaptador ?: "—")
             LinhaObd2(stringResource(R.string.obd2_linha_protocolo), protocolo ?: "—")
@@ -231,7 +218,16 @@ private fun CartaoConexaoObd2(
                         Text(stringResource(R.string.obd2_parar))
                     }
                     else -> TextButton(onClick = controle.acoes.conectar) {
-                        Text(stringResource(R.string.obd2_conectar))
+                        Text(
+                            stringResource(
+                                when (controle.status) {
+                                    StatusSistemaObd2.SEM_PERMISSAO ->
+                                        if (controle.permissaoSoNosAjustes) R.string.obd2_abrir_ajustes else R.string.obd2_permitir
+                                    StatusSistemaObd2.BLUETOOTH_DESLIGADO -> R.string.obd2_ligar
+                                    else -> R.string.obd2_conectar
+                                },
+                            ),
+                        )
                     }
                 }
                 TextButton(onClick = aoCopiar) { Text(stringResource(R.string.obd2_copiar_relatorio)) }
@@ -249,6 +245,19 @@ private fun CartaoConexaoObd2(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+
+    if (mostrandoAjuda) {
+        AlertDialog(
+            onDismissRequest = { mostrandoAjuda = false },
+            title = { Text(stringResource(R.string.obd2_ajuda_titulo)) },
+            text = { Text(stringResource(R.string.obd2_intro)) },
+            confirmButton = {
+                TextButton(onClick = { mostrandoAjuda = false }) {
+                    Text(stringResource(R.string.resultado_fechar))
+                }
+            },
+        )
     }
 }
 
@@ -286,7 +295,12 @@ private fun CartaoPainelObd2(leitura: LeituraObd2, ativo: Boolean) {
             LinhaObd2(stringResource(R.string.obd2_painel_velocidade), valor(leitura.velocidadeKmh, 0, kmh))
             LinhaObd2(stringResource(R.string.obd2_painel_agua), valor(leitura.tempAguaC, 0, graus))
             LinhaObd2(stringResource(R.string.obd2_painel_carga), valor(leitura.cargaPct, 0, pct))
-            LinhaObd2(stringResource(R.string.obd2_painel_acelerador), valor(leitura.aceleradorPct, 0, pct))
+            if (leitura.pedalPct != null) {
+                LinhaObd2(stringResource(R.string.obd2_painel_pedal), valor(leitura.pedalPct, 0, pct))
+                LinhaObd2(stringResource(R.string.obd2_painel_borboleta), valor(leitura.aceleradorPct, 0, pct))
+            } else {
+                LinhaObd2(stringResource(R.string.obd2_painel_acelerador), valor(leitura.aceleradorPct, 0, pct))
+            }
             LinhaObd2(stringResource(R.string.obd2_painel_ar), valor(leitura.tempArC, 0, graus))
             LinhaObd2(stringResource(R.string.obd2_painel_bateria), valor(leitura.tensaoBateriaV, 1, volt))
             if (leitura.nivelCombustivelPct != null) {

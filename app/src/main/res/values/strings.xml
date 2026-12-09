@@ -398,4 +398,7 @@
     <string name="obd2_unidade_volt">V</string>
     <string name="obd2_unidade_litros_hora">L/h</string>
     <string name="obd2_dica_bateria">Para a gravação não cair com a tela apagada, deixe o BORDO sem restrição de bateria: Ajustes do celular › Apps › BORDO › Economia de bateria › Sem restrições.</string>
+    <string name="obd2_ajuda_titulo">Como funciona o OBD2</string>
+    <string name="obd2_painel_pedal">Acelerador (pedal)</string>
+    <string name="obd2_painel_borboleta">Borboleta</string>
 </resources>

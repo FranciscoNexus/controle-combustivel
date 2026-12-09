@@ -41,6 +41,23 @@ class Elm327Test {
     }
 
     @Test
+    fun pedalDoAceleradorUsaOPid49EVaiAZeroComOPeForaDoPedal() {
+        assertEquals(0, Elm327.PID_PEDAL - 0x49)
+        assertEquals(0.0, Elm327.decodificar(Elm327.PID_PEDAL, byteArrayOf(0))!!, 0.001)
+        // 0x80 = 128 -> 50,2%
+        assertEquals(50.196, Elm327.decodificar(Elm327.PID_PEDAL, byteArrayOf(0x80.toByte()))!!, 0.001)
+        val dados = Elm327.bytesDoPid(Elm327.limpar("41 49 33\r>"), Elm327.PID_PEDAL)!!
+        assertEquals(20.0, Elm327.decodificar(Elm327.PID_PEDAL, dados)!!, 0.001)
+        assertTrue(Elm327.PIDS_PAINEL.contains(Elm327.PID_PEDAL))
+        // O pedal fica no campo próprio; a borboleta (PID 11) continua separada.
+        var l = Elm327.aplicar(LeituraObd2(), Elm327.PID_PEDAL, 12.0)
+        l = Elm327.aplicar(l, Elm327.PID_ACELERADOR, 31.0)
+        assertEquals(12.0, l.pedalPct!!, 0.0)
+        assertEquals(31.0, l.aceleradorPct!!, 0.0)
+        assertTrue(LeituraObd2(pedalPct = 5.0).temDadoDoCarro())
+    }
+
+    @Test
     fun faltaDeBytesDevolveNulo() {
         assertNull(Elm327.decodificar(Elm327.PID_RPM, byteArrayOf(0x1A)))
         assertNull(Elm327.decodificar(Elm327.PID_RPM, byteArrayOf()))

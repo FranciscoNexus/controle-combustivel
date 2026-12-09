@@ -344,7 +344,7 @@ class MotorObd2(
                     velocidadeKmh = l.velocidadeKmh,
                     tempAguaC = l.tempAguaC,
                     cargaPct = l.cargaPct,
-                    aceleradorPct = l.aceleradorPct,
+                    aceleradorPct = l.pedalPct ?: l.aceleradorPct,
                     tempArC = l.tempArC,
                     mapKpa = l.mapKpa,
                     mafGs = l.mafGs,

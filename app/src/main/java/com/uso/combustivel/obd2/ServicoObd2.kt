@@ -63,6 +63,21 @@ class ServicoObd2 : Service() {
                 if (m != null && m.ativo) m.parar(MotivoParada.PARADO_PELO_USUARIO) else encerrar()
                 return START_NOT_STICKY
             }
+            ACAO_REEXIBIR -> {
+                // O usuário pode ter arrastado a notificação para o lado: ao abrir o app, ela volta.
+                val m = motor
+                if (m != null && m.ativo) {
+                    try {
+                        val gerente = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                        gerente.notify(ID_NOTIFICACAO, montarNotificacao(Obd2Estado.estado.value))
+                    } catch (e: SecurityException) {
+                        // sem permissão de notificação: segue sem ela
+                    }
+                } else {
+                    encerrar()
+                }
+                return START_NOT_STICKY
+            }
         }
 
         // ACAO_INICIAR: precisa virar "primeiro plano" logo (o Android dá poucos segundos).
@@ -205,6 +220,7 @@ class ServicoObd2 : Service() {
         const val ACAO_INICIAR = "com.uso.combustivel.obd2.INICIAR"
         const val ACAO_CANCELAR = "com.uso.combustivel.obd2.CANCELAR"
         const val ACAO_PARAR = "com.uso.combustivel.obd2.PARAR"
+        const val ACAO_REEXIBIR = "com.uso.combustivel.obd2.REEXIBIR"
         private const val CANAL = "bordo_obd2"
         private const val ID_NOTIFICACAO = 2001
     }
@@ -230,5 +246,16 @@ object Obd2Servico {
 
     fun parar(contexto: Context) {
         contexto.startService(Intent(contexto, ServicoObd2::class.java).setAction(ServicoObd2.ACAO_PARAR))
+    }
+
+    /** Mostra de novo a notificação (se o usuário a tiver dispensado) quando o app volta à tela e há leitura ativa. */
+    fun reexibirNotificacao(contexto: Context) {
+        when (Obd2Estado.estado.value) {
+            is EstadoObd2.Procurando, is EstadoObd2.Conectando, is EstadoObd2.Conectado ->
+                contexto.startService(
+                    Intent(contexto, ServicoObd2::class.java).setAction(ServicoObd2.ACAO_REEXIBIR),
+                )
+            else -> Unit
+        }
     }
 }
