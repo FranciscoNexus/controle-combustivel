@@ -479,4 +479,5 @@
     <string name="obd2_falhas_erro_movimento">Pare o carro para apagar as falhas.</string>
     <string name="obd2_falhas_erro_recusou">O carro recusou apagar. Desligue o motor, deixe a ignição ligada e tente de novo.</string>
     <string name="obd2_falhas_erro_apagar_sem_resposta">O carro não respondeu ao pedido de apagar. Leia as falhas de novo para ver se apagou.</string>
+    <string name="obd2_amostras_pausada">%1$d (pausada: motor desligado)</string>
 </resources>

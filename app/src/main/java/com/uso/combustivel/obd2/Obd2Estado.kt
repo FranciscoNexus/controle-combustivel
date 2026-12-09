@@ -31,6 +31,9 @@ object Obd2Estado {
     val leitura = MutableStateFlow(LeituraObd2())
     val info = MutableStateFlow(InfoObd2())
 
+    /** Motor desligado há 2 minutos: a conexão segue, mas a gravação de amostras está pausada. */
+    val gravacaoPausada = MutableStateFlow(false)
+
     /** Falhas do motor (DTC): o que a tela mostra e o pedido que ela faz ao motor OBD2 (ler ou apagar). */
     val falhas = MutableStateFlow<EstadoFalhas>(EstadoFalhas.Nada)
     val pedidosFalhas = Channel<PedidoFalhas>(Channel.CONFLATED)
@@ -52,6 +55,7 @@ object Obd2Estado {
     fun limparSessao() {
         leitura.value = LeituraObd2()
         info.value = InfoObd2()
+        gravacaoPausada.value = false
     }
 
     /** Fechou o app: volta ao estado de "ainda não tentou", para a próxima abertura procurar de novo. */
@@ -60,6 +64,7 @@ object Obd2Estado {
         leitura.value = LeituraObd2()
         info.value = InfoObd2()
         falhas.value = EstadoFalhas.Nada
+        gravacaoPausada.value = false
         pedidosFalhas.tryReceive()
     }
 }

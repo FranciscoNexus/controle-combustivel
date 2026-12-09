@@ -83,6 +83,7 @@ fun TelaObd2(controle: ControleObd2, modifier: Modifier = Modifier) {
     val estado by Obd2Estado.estado.collectAsStateWithLifecycle()
     val leitura by Obd2Estado.leitura.collectAsStateWithLifecycle()
     val info by Obd2Estado.info.collectAsStateWithLifecycle()
+    val pausada by Obd2Estado.gravacaoPausada.collectAsStateWithLifecycle()
     val areaDeTransferencia = LocalClipboardManager.current
     var copiado by remember { mutableStateOf(false) }
     val versao = remember {
@@ -106,6 +107,7 @@ fun TelaObd2(controle: ControleObd2, modifier: Modifier = Modifier) {
             protocolo = info.protocolo,
             quantidadePids = info.pidsSuportados.size,
             amostras = info.amostrasGravadas,
+            gravacaoPausada = pausada,
             copiado = copiado,
             aoCopiar = {
                 escopo.launch {
@@ -169,6 +171,7 @@ private fun CartaoConexaoObd2(
     protocolo: String?,
     quantidadePids: Int,
     amostras: Int,
+    gravacaoPausada: Boolean,
     copiado: Boolean,
     aoCopiar: () -> Unit,
     controle: ControleObd2,
@@ -208,7 +211,10 @@ private fun CartaoConexaoObd2(
                 stringResource(R.string.obd2_linha_pids),
                 if (quantidadePids > 0) stringResource(R.string.obd2_pids_valor, quantidadePids) else "—",
             )
-            LinhaObd2(stringResource(R.string.obd2_linha_amostras), amostras.toString())
+            LinhaObd2(
+                stringResource(R.string.obd2_linha_amostras),
+                if (gravacaoPausada) stringResource(R.string.obd2_amostras_pausada, amostras) else amostras.toString(),
+            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),

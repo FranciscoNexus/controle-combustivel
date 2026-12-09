@@ -7,6 +7,8 @@ import com.uso.combustivel.dados.AmostraObdEntity
 import com.uso.combustivel.dados.ObdBanco
 import com.uso.combustivel.dados.SessaoObdEntity
 import com.uso.combustivel.dominio.Dtc
+import com.uso.combustivel.dominio.EstadoPausa
+import com.uso.combustivel.dominio.proximaPausa
 import com.uso.combustivel.dominio.Elm327
 import com.uso.combustivel.dominio.ErroFalhas
 import com.uso.combustivel.dominio.EstadoFalhas
@@ -111,6 +113,7 @@ class MotorObd2(
                     if (atual !is EstadoObd2.Parado && atual !is EstadoObd2.Inativo) {
                         Obd2Estado.estado.value = EstadoObd2.Parado(MotivoParada.ERRO, "Leitura interrompida")
                     }
+                    Obd2Estado.gravacaoPausada.value = false
                     val falha = Obd2Estado.falhas.value
                     if (falha is EstadoFalhas.Lendo || falha is EstadoFalhas.Apagando) {
                         Obd2Estado.falhas.value = EstadoFalhas.Erro(ErroFalhas.SEM_CONEXAO)
@@ -344,11 +347,13 @@ class MotorObd2(
 
         // 3) Abre a sessão de gravação e lê em loop.
         abrirSessao(nome)
+        Obd2Estado.gravacaoPausada.value = false
         Obd2Estado.estado.value = EstadoObd2.Conectado(nome, protocolo, carroRespondendo = true)
 
         var ultimoDadoDoCarro = SystemClock.elapsedRealtime()
         var ciclosMudos = 0
         var leitura = LeituraObd2()
+        var pausa = EstadoPausa(ultimoMotorLigadoMs = SystemClock.elapsedRealtime())
 
         while (coroutineContext.isActive) {
             if (!transporte.estaAberto || !Obd2Permissoes.bluetoothLigado(contexto)) return FimDaLeitura.CONEXAO_PERDIDA
@@ -376,7 +381,20 @@ class MotorObd2(
             ciclosMudos = if (algumaResposta) 0 else ciclosMudos + 1
 
             Obd2Estado.leitura.value = leitura
-            if (algumDado) gravar(leitura)
+
+            // Motor desligado por 2 minutos: para de gravar (a conexão continua); religou: grava numa sessão nova.
+            val estavaPausada = pausa.pausada
+            pausa = proximaPausa(pausa, leitura.rpm, agora)
+            if (pausa.pausada && !estavaPausada) {
+                encerrarSessao()
+                Obd2Estado.gravacaoPausada.value = true
+                Obd2Estado.registrar("Motor desligado há 2 minutos; gravação pausada (a conexão continua)")
+            } else if (!pausa.pausada && estavaPausada) {
+                Obd2Estado.gravacaoPausada.value = false
+                abrirSessao(nome)
+                Obd2Estado.registrar("Motor ligado de novo; gravação retomada")
+            }
+            if (algumDado && !pausa.pausada) gravar(leitura)
             atenderPedidoFalhas(leitura)
 
             if (!transporte.estaAberto || !Obd2Permissoes.bluetoothLigado(contexto)) return FimDaLeitura.CONEXAO_PERDIDA
