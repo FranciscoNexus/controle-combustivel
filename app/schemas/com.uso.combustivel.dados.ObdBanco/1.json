@@ -1,0 +1,193 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "16975c8b243fe4dc75ffcaf8286ea6b7",
+    "entities": [
+      {
+        "tableName": "sessoes_obd",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `inicioMs` INTEGER NOT NULL, `fimMs` INTEGER, `adaptador` TEXT, `protocolo` TEXT, `pidsSuportados` TEXT NOT NULL, `amostras` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inicioMs",
+            "columnName": "inicioMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fimMs",
+            "columnName": "fimMs",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "adaptador",
+            "columnName": "adaptador",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "protocolo",
+            "columnName": "protocolo",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "pidsSuportados",
+            "columnName": "pidsSuportados",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "amostras",
+            "columnName": "amostras",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "amostras_obd",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sessaoId` INTEGER NOT NULL, `instanteMs` INTEGER NOT NULL, `rpm` REAL, `velocidadeKmh` REAL, `tempAguaC` REAL, `cargaPct` REAL, `aceleradorPct` REAL, `tempArC` REAL, `mapKpa` REAL, `mafGs` REAL, `nivelCombustivelPct` REAL, `tensaoModuloV` REAL, `tensaoBateriaV` REAL, `consumoLh` REAL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sessaoId",
+            "columnName": "sessaoId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "instanteMs",
+            "columnName": "instanteMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rpm",
+            "columnName": "rpm",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "velocidadeKmh",
+            "columnName": "velocidadeKmh",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "tempAguaC",
+            "columnName": "tempAguaC",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "cargaPct",
+            "columnName": "cargaPct",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "aceleradorPct",
+            "columnName": "aceleradorPct",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "tempArC",
+            "columnName": "tempArC",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "mapKpa",
+            "columnName": "mapKpa",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "mafGs",
+            "columnName": "mafGs",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "nivelCombustivelPct",
+            "columnName": "nivelCombustivelPct",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "tensaoModuloV",
+            "columnName": "tensaoModuloV",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "tensaoBateriaV",
+            "columnName": "tensaoBateriaV",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "consumoLh",
+            "columnName": "consumoLh",
+            "affinity": "REAL",
+            "notNull": false
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_amostras_obd_sessaoId",
+            "unique": false,
+            "columnNames": [
+              "sessaoId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_amostras_obd_sessaoId` ON `${TABLE_NAME}` (`sessaoId`)"
+          },
+          {
+            "name": "index_amostras_obd_instanteMs",
+            "unique": false,
+            "columnNames": [
+              "instanteMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_amostras_obd_instanteMs` ON `${TABLE_NAME}` (`instanteMs`)"
+          }
+        ],
+        "foreignKeys": []
+      }
+    ],
+    "views": [],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '16975c8b243fe4dc75ffcaf8286ea6b7')"
+    ]
+  }
+}
