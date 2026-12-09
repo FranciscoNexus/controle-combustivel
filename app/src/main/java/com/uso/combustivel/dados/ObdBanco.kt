@@ -45,7 +45,10 @@ data class AmostraObdEntity(
     val consumoLh: Double?,
 )
 
-/** Números agregados das amostras de uma sessão (usado no resumo do relatório de conexão). */
+/**
+ * Números agregados das amostras de uma sessão (usado no resumo do relatório de conexão).
+ * Ignora velocidade acima de 200 km/h e rpm acima de 8.000 (leituras inválidas, como o 255 km/h da sessão 2).
+ */
 data class ResumoAmostras(
     val total: Int,
     val movendo: Int?,
@@ -74,10 +77,11 @@ interface ObdDao {
 
     @Query(
         "SELECT COUNT(*) AS total, " +
-            "SUM(CASE WHEN velocidadeKmh > 0 THEN 1 ELSE 0 END) AS movendo, " +
-            "AVG(velocidadeKmh) AS velMedia, " +
-            "AVG(CASE WHEN velocidadeKmh > 0 THEN velocidadeKmh END) AS velMediaMovendo, " +
-            "MAX(velocidadeKmh) AS velMax, MAX(rpm) AS rpmMax, " +
+            "SUM(CASE WHEN velocidadeKmh > 0 AND velocidadeKmh <= 200 THEN 1 ELSE 0 END) AS movendo, " +
+            "AVG(CASE WHEN velocidadeKmh <= 200 THEN velocidadeKmh END) AS velMedia, " +
+            "AVG(CASE WHEN velocidadeKmh > 0 AND velocidadeKmh <= 200 THEN velocidadeKmh END) AS velMediaMovendo, " +
+            "MAX(CASE WHEN velocidadeKmh <= 200 THEN velocidadeKmh END) AS velMax, " +
+            "MAX(CASE WHEN rpm <= 8000 THEN rpm END) AS rpmMax, " +
             "MIN(aceleradorPct) AS pedalMin, MAX(aceleradorPct) AS pedalMax, " +
             "MAX(cargaPct) AS cargaMax, AVG(mafGs) AS mafMedio, MAX(mafGs) AS mafMax " +
             "FROM amostras_obd WHERE sessaoId = :id",

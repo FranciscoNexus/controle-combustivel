@@ -202,6 +202,18 @@ class Elm327Test {
     }
 
     @Test
+    fun velocidadeEQRpmImpossiveisViramSemDado() {
+        // 255 km/h (0xFF) é o valor de erro do carro; o Prisma trava em ~188.
+        assertNull(Elm327.decodificar(Elm327.PID_VELOCIDADE, byteArrayOf(0xFF.toByte())))
+        assertNull(Elm327.decodificar(Elm327.PID_VELOCIDADE, byteArrayOf(201.toByte())))
+        assertEquals(72.0, Elm327.decodificar(Elm327.PID_VELOCIDADE, byteArrayOf(72))!!, 0.001)
+        assertEquals(200.0, Elm327.decodificar(Elm327.PID_VELOCIDADE, byteArrayOf(200.toByte()))!!, 0.001)
+        // 0xFFFF / 4 = 16383,75 rpm: impossível. 0x7D00 / 4 = 8000 rpm: ainda vale.
+        assertNull(Elm327.decodificar(Elm327.PID_RPM, byteArrayOf(0xFF.toByte(), 0xFF.toByte())))
+        assertEquals(8000.0, Elm327.decodificar(Elm327.PID_RPM, byteArrayOf(0x7D, 0x00))!!, 0.001)
+    }
+
+    @Test
     fun resumoSemDadosNaoQuebra() {
         val r = ResumoDeSessao(
             id = 1, inicioMs = 0L, fimMs = null, amostras = 0, amostrasMovendo = 0,

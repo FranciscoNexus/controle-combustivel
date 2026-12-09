@@ -163,6 +163,12 @@ object Elm327 {
 
     private fun b(dados: ByteArray, i: Int): Int = dados[i].toInt() and 0xFF
 
+    /** O Prisma trava em ~188 km/h; acima disto a leitura é inválida (o carro manda 255 como erro). */
+    const val VELOCIDADE_MAX_VALIDA_KMH = 200.0
+
+    /** O conta-giros do Prisma vai até 8.000 rpm; acima disto a leitura é inválida. */
+    const val RPM_MAX_VALIDO = 8000.0
+
     /** Converte os bytes de um PID no valor com unidade (veja a tabela de [LeituraObd2]). Null se faltar byte. */
     fun decodificar(pid: Int, dados: ByteArray): Double? {
         val dois = dados.size >= 2
@@ -170,8 +176,10 @@ object Elm327 {
         return when (pid) {
             PID_CARGA, PID_ACELERADOR, PID_PEDAL, PID_NIVEL_COMBUSTIVEL -> if (um) b(dados, 0) * 100.0 / 255.0 else null
             PID_TEMP_AGUA, PID_TEMP_AR -> if (um) b(dados, 0) - 40.0 else null
-            PID_MAP, PID_VELOCIDADE -> if (um) b(dados, 0).toDouble() else null
-            PID_RPM -> if (dois) (b(dados, 0) * 256 + b(dados, 1)) / 4.0 else null
+            PID_MAP -> if (um) b(dados, 0).toDouble() else null
+            // Leitura impossível (ex.: 255 km/h) vira "sem dado": o app ignora e mantém a última boa.
+            PID_VELOCIDADE -> if (um) b(dados, 0).toDouble().takeIf { it <= VELOCIDADE_MAX_VALIDA_KMH } else null
+            PID_RPM -> if (dois) ((b(dados, 0) * 256 + b(dados, 1)) / 4.0).takeIf { it <= RPM_MAX_VALIDO } else null
             PID_MAF -> if (dois) (b(dados, 0) * 256 + b(dados, 1)) / 100.0 else null
             PID_TENSAO_MODULO -> if (dois) (b(dados, 0) * 256 + b(dados, 1)) / 1000.0 else null
             PID_CONSUMO -> if (dois) (b(dados, 0) * 256 + b(dados, 1)) / 20.0 else null
