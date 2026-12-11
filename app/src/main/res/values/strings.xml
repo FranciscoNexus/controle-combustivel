@@ -480,4 +480,19 @@
     <string name="obd2_falhas_erro_recusou">O carro recusou apagar. Desligue o motor, deixe a ignição ligada e tente de novo.</string>
     <string name="obd2_falhas_erro_apagar_sem_resposta">O carro não respondeu ao pedido de apagar. Leia as falhas de novo para ver se apagou.</string>
     <string name="obd2_amostras_pausada">%1$d (pausada: motor desligado)</string>
+    <!-- Outros módulos (só leitura) -->
+    <string name="obd2_modulos_titulo">Outros módulos do carro (só leitura)</string>
+    <string name="obd2_modulos_desc">Procura as outras centrais (carroceria, direção, ABS...) e lê as falhas delas. Só lê: não apaga nada. Só com o carro parado; durante a busca a gravação fica parada.</string>
+    <string name="obd2_modulos_ler">Ler outros módulos</string>
+    <string name="obd2_modulos_ampliada">Busca ampliada (demora uns 3 minutos)</string>
+    <string name="obd2_modulos_procurando">Procurando módulos… %1$d%% · achados: %2$d</string>
+    <string name="obd2_modulos_lendo">Lendo as falhas dos módulos… %1$d%% · achados: %2$d</string>
+    <string name="obd2_modulos_nenhum">Nenhum módulo respondeu. Tente a busca ampliada.</string>
+    <string name="obd2_modulos_ativa">Falhando agora</string>
+    <string name="obd2_modulos_historica">Histórica: ficou gravada, mas não está falhando agora</string>
+    <string name="obd2_modulos_recusou">O módulo respondeu, mas recusou ler as falhas (código %1$d)</string>
+    <string name="obd2_modulos_sem_resposta">Sem resposta à leitura de falhas</string>
+    <string name="obd2_modulos_copiar">Copiar relatório dos módulos</string>
+    <string name="obd2_modulos_copiado">Relatório dos módulos copiado</string>
+    <string name="obd2_falhas_erro_movimento_modulos">Pare o carro para ler os outros módulos.</string>
 </resources>

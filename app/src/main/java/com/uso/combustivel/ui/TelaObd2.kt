@@ -124,6 +124,8 @@ fun TelaObd2(controle: ControleObd2, modifier: Modifier = Modifier) {
 
         CartaoFalhasObd2(conectado = estado, versaoApp = versao)
 
+        CartaoModulosObd2(conectado = estado, versaoApp = versao)
+
         for (secao in secoesObd2) {
             Card(
                 modifier = Modifier.fillMaxWidth(),

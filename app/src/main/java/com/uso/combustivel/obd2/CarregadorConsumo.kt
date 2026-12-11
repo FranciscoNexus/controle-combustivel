@@ -14,6 +14,10 @@ import com.uso.combustivel.dominio.calcularTrechos
 import com.uso.combustivel.dominio.calibracaoDe
 import com.uso.combustivel.dominio.compararTrecho
 import com.uso.combustivel.dominio.fatorDaFamilia
+import com.uso.combustivel.dominio.formatarDiasGuardados
+import com.uso.combustivel.dominio.lerDiasGuardados
+import com.uso.combustivel.dominio.mesclarDiasGuardados
+import com.uso.combustivel.dominio.ultimoDiaCompleto
 import com.uso.combustivel.dominio.formatarCalibracoes
 import com.uso.combustivel.dominio.lerCalibracoes
 import com.uso.combustivel.dominio.ordenar
@@ -30,6 +34,10 @@ import java.time.ZoneId
 object CarregadorConsumo {
     private const val PREFS = "bordo_obd"
     private const val CHAVE_CALIBRACOES = "calibracoes_consumo"
+    private const val CHAVE_DIAS = "dias_consumo"
+
+    /** As leituras detalhadas são apagadas depois de 30 dias (ver MotorObd2.limparAntigas). */
+    private const val DIAS_DE_DETALHE = 30L
 
     /** Quantos tanques cheios (trechos) recentes são comparados. */
     private const val TANQUES = 4
@@ -83,9 +91,20 @@ object CarregadorConsumo {
             TanqueAtual(cheio.dataHora, cheio.combustivel, resumirPorDia(amostras, linha, zona))
         }
 
-        // Resumo por dia (últimos dias, mais recente primeiro).
-        val desde = java.time.LocalDate.now(zona).minusDays(DIAS - 1).atStartOfDay(zona).toInstant().toEpochMilli()
-        val dias = resumirPorDia(dao.amostrasConsumo(desde, agora), linha, zona)
+        // Resumo por dia. Cada dia terminado é guardado (valor bruto) antes de as leituras detalhadas serem apagadas;
+        // só o que ainda não foi guardado como completo é calculado de novo a partir das leituras.
+        val hoje = java.time.LocalDate.now(zona)
+        val purgaMs = agora - DIAS_DE_DETALHE * 24L * 60 * 60 * 1000
+        val dataPurga = java.time.Instant.ofEpochMilli(purgaMs).atZone(zona).toLocalDate()
+        val primeiroDiaCompleto =
+            if (ms(dataPurga.atStartOfDay(), zona) >= purgaMs) dataPurga else dataPurga.plusDays(1)
+        val guardados = lerDiasGuardados(prefs.getString(CHAVE_DIAS, null))
+        val comecoDoCalculo = maxOf(dataPurga, ultimoDiaCompleto(guardados)?.plusDays(1) ?: dataPurga)
+        val calculados = resumirPorDia(dao.amostrasConsumo(ms(comecoDoCalculo.atStartOfDay(), zona), agora), linha, zona)
+        val todosOsDias = mesclarDiasGuardados(guardados, calculados, hoje, primeiroDiaCompleto)
+        prefs.edit().putString(CHAVE_DIAS, formatarDiasGuardados(todosOsDias)).apply()
+        val dias = todosOsDias.map { it.resumo }
+            .filter { it.dia >= hoje.minusDays(DIAS - 1) }
             .sortedWith(compareByDescending<com.uso.combustivel.dominio.ResumoDia> { it.dia }.thenBy { it.familia })
 
         RelatorioConsumo(

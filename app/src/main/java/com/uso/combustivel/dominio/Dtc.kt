@@ -99,7 +99,7 @@ object Dtc {
      * uma linha de tamanho ("00A") seguida de "0:...", "1:...": viram uma mensagem só. Respostas de
      * várias centrais viram várias mensagens.
      */
-    internal fun mensagens(linhas: List<String>): List<String> {
+    fun mensagens(linhas: List<String>): List<String> {
         val saida = mutableListOf<StringBuilder>()
         for (linha in linhas) {
             val doisPontos = linha.indexOf(':')
@@ -337,6 +337,8 @@ object Dtc {
         "P2138" to "Sensores do pedal: sinais não conferem entre si",
         "P2195" to "Sonda lambda 1: travada em mistura pobre",
         "P2196" to "Sonda lambda 1: travada em mistura rica",
+        "B3006" to "Sensor do capô: defeito no circuito (aberto ou em curto)",
+        "C0176" to "Módulo de controle: temperatura alta",
         "U0100" to "Sem comunicação com a central do motor",
         "U0101" to "Sem comunicação com a central do câmbio",
         "U0121" to "Sem comunicação com o módulo do ABS",

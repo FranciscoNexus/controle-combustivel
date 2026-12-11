@@ -1,6 +1,8 @@
 package com.uso.combustivel.obd2
 
 import com.uso.combustivel.dominio.EstadoFalhas
+import com.uso.combustivel.dominio.EstadoModulos
+import com.uso.combustivel.dominio.PedidoModulos
 import com.uso.combustivel.dominio.EstadoObd2
 import com.uso.combustivel.dominio.LeituraObd2
 import com.uso.combustivel.dominio.PedidoFalhas
@@ -38,6 +40,10 @@ object Obd2Estado {
     val falhas = MutableStateFlow<EstadoFalhas>(EstadoFalhas.Nada)
     val pedidosFalhas = Channel<PedidoFalhas>(Channel.CONFLATED)
 
+    /** Falhas dos outros módulos (só leitura): estado mostrado na tela e pedido feito ao motor OBD2. */
+    val modulos = MutableStateFlow<EstadoModulos>(EstadoModulos.Nada)
+    val pedidosModulos = Channel<PedidoModulos>(Channel.CONFLATED)
+
     private val eventos = ArrayDeque<String>()
     private val formato = SimpleDateFormat("HH:mm:ss", Locale.US)
 
@@ -64,7 +70,9 @@ object Obd2Estado {
         leitura.value = LeituraObd2()
         info.value = InfoObd2()
         falhas.value = EstadoFalhas.Nada
+        modulos.value = EstadoModulos.Nada
         gravacaoPausada.value = false
         pedidosFalhas.tryReceive()
+        pedidosModulos.tryReceive()
     }
 }
