@@ -4,145 +4,120 @@ import java.util.Locale
 
 /**
  * Falhas dos OUTROS módulos do carro (carroceria, direção, ABS...), só LEITURA (Etapa 3b).
- * Usa o serviço UDS 19 02 ("ler falhas") em cada endereço CAN que responder. Nada é escrito nem apagado.
- * Parte "pura" (sem Android), testada.
+ * Este carro (GM) fala GMLAN nesses módulos: pedido "A9 81 <máscara>" (ler falhas por estado), no mesmo caminho que o
+ * Car Scanner usa (visto no log dele). Nada é escrito nem apagado. Parte "pura" (sem Android), testada.
  */
 
-/** O que o usuário pede enquanto está conectado. */
+/** O que o usuário pode pedir enquanto está conectado. */
 enum class PedidoModulos {
-    /** Lê os módulos já conhecidos; se ainda não há nenhum, faz a busca padrão (0x700 a 0x7FF). */
+    /** Lê os módulos da lista fixa [Gmlan.ENDERECOS] (uns 20 segundos). */
     LER,
-
-    /** Busca ampliada (0x200 a 0x2FF, 0x600 a 0x6FF e 0x700 a 0x7FF): demora uns 3 minutos. */
-    BUSCA_AMPLIADA,
 }
 
-/** Uma falha no formato do UDS: 3 bytes do código + 1 byte de estado. */
-data class FalhaUds(val codigo: String, val tipoDeFalha: Int, val estado: Int) {
-    /** Falhando agora (bit 0 do estado). */
-    val ativa: Boolean get() = (estado and 0x01) != 0
-    val confirmada: Boolean get() = (estado and 0x08) != 0
-    val pendente: Boolean get() = (estado and 0x04) != 0
+/**
+ * Uma falha no formato GMLAN: 2 bytes do código + 2 bytes de estado.
+ * O significado dos bytes de estado ainda NÃO está confirmado, por isso são mostrados crus.
+ */
+data class FalhaGm(val codigo: String, val estado1: Int, val estado2: Int) {
+    val estadoTexto: String get() = String.format(Locale.US, "%02X %02X", estado1, estado2)
 }
 
-sealed interface RespostaUds {
-    data class Falhas(val lista: List<FalhaUds>) : RespostaUds
+sealed interface RespostaGm {
+    data class Falhas(val lista: List<FalhaGm>) : RespostaGm
 
-    /** O módulo respondeu, mas recusou o pedido (código de recusa NRC). */
-    data class Negativa(val nrc: Int) : RespostaUds
-
-    data object SemResposta : RespostaUds
+    data object SemResposta : RespostaGm
 }
 
 /** Um módulo que respondeu: endereço de pedido, de resposta e o que disse. [bruto] é a resposta crua, para o relatório. */
 data class ModuloLido(
     val pedido: Int,
     val resposta: Int,
-    val falhas: RespostaUds,
+    val falhas: RespostaGm,
     val bruto: String,
 )
 
 data class ResultadoModulos(
     val lidoEmMs: Long,
     val modulos: List<ModuloLido>,
-    val buscaAmpliada: Boolean,
-    /** Falso se usou os módulos já conhecidos, sem varrer endereços. */
-    val varreu: Boolean,
 )
 
 sealed interface EstadoModulos {
     data object Nada : EstadoModulos
 
-    /** [percentual] 0 a 100; [procurando] = está varrendo endereços (senão está lendo os módulos). */
-    data class Escaneando(val percentual: Int, val encontrados: Int, val procurando: Boolean) : EstadoModulos
+    /** [percentual] 0 a 100; [encontrados] = módulos que já responderam. */
+    data class Escaneando(val percentual: Int, val encontrados: Int) : EstadoModulos
     data class Pronto(val resultado: ResultadoModulos) : EstadoModulos
     data class Erro(val erro: ErroFalhas, val anterior: ResultadoModulos? = null) : EstadoModulos
 }
 
-object Uds {
-    private val RESPOSTA_PROBE = Regex("""^([0-9A-F]{3})(?:[0-9A-F]{2}|10[0-9A-F]{2})(?:5902|7F19)""")
-
+object Gmlan {
     /**
-     * Endereços CAN de pedido que a busca testa, na ordem: primeiro os padrão da norma (0x7E0 a 0x7E7), depois o resto
-     * da faixa 0x700-0x7FF e, na busca ampliada, 0x600-0x6FF e 0x200-0x2FF. Nunca o 0x7DF (endereço de todos).
+     * Endereços de pedido testados: os mesmos que o Car Scanner testa neste carro. Nada de varrer faixas de endereços.
+     * 0x7E0 motor, 0x7E1/0x7E2 câmbio, 0x241 carroceria (BCM), 0x242 direção (EPS), 0x243 ABS e outros da GM.
      */
-    fun candidatos(ampliada: Boolean): List<Int> {
-        val lista = LinkedHashSet<Int>()
-        lista += 0x7E0..0x7E7
-        lista += (0x700..0x7FF).filter { it != 0x7DF }
-        if (ampliada) {
-            lista += 0x600..0x6FF
-            lista += 0x200..0x2FF
-        }
-        return lista.toList()
-    }
+    val ENDERECOS: List<Int> =
+        listOf(0x7E0, 0x7E1, 0x7E2, 0x241, 0x242, 0x243, 0x244, 0x246, 0x247, 0x249, 0x24B, 0x24C, 0x251, 0x254)
 
-    /**
-     * Procura, na resposta de teste (com cabeçalhos ligados, sem espaços), o endereço de quem respondeu.
-     * Só vale resposta de "ler falhas" (59 02) ou recusa dele (7F 19): qualquer outra coisa é ruído.
-     */
-    fun enderecoDaResposta(linhas: List<String>): Int? {
-        for (linha in linhas) {
-            val m = RESPOSTA_PROBE.find(linha) ?: continue
-            val id = m.groupValues[1].toInt(16)
-            if (id in 0x100..0x7FF) return id
-        }
-        return null
-    }
+    /** Máscaras de estado do pedido "A9 81": o Car Scanner usa 02, 12, 18 e 5A; aqui 12 e 5A bastam (mesmo resultado no log). */
+    val MASCARAS: List<String> = listOf("12", "5A")
+
+    /** Endereço em que o módulo responde às falhas: 0x7E0 -> 0x5E8; 0x241 -> 0x541. */
+    fun enderecoDaResposta(pedido: Int): Int =
+        if (pedido in 0x7E0..0x7E7) 0x500 + ((pedido + 8) and 0xFF) else 0x500 + (pedido and 0xFF)
+
+    /** Filtro de recebimento (ATCF) como no Car Scanner: pega o módulo em 0x4xx a 0x7xx de mesmo final. */
+    fun filtroDeRecebimento(pedido: Int): Int = 0x400 + (enderecoDaResposta(pedido) and 0xFF)
+
+    private val PRESENTE = Regex("""^[0-9A-F]{3}(?:017E|037F3E)""")
+
+    /** O módulo está lá? Responde ao "3E" (estou aqui) com 7E, ou recusa com 7F 3E. */
+    fun moduloPresente(linhas: List<String>): Boolean = linhas.any { PRESENTE.containsMatchIn(it) }
 
     private fun ehHex(s: String) = s.isNotEmpty() && s.all { it in '0'..'9' || it in 'A'..'F' }
 
-    /** Interpreta a resposta ao 19 02 FF (cabeçalhos desligados; as linhas já passaram por [Elm327.limpar]). */
-    fun interpretar(linhas: List<String>): RespostaUds {
-        var negativa: RespostaUds.Negativa? = null
-        for (m in Dtc.mensagens(linhas)) {
-            if (!ehHex(m)) continue
-            if (m.startsWith("7F19") && m.length >= 6) {
-                negativa = RespostaUds.Negativa(m.substring(4, 6).toInt(16))
-                continue
-            }
-            if (!m.startsWith("5902") || m.length < 6) continue
-            val dados = m.substring(6) // depois de 59 02 e do byte de máscara
-            val lista = ArrayList<FalhaUds>()
-            var i = 0
-            while (i + 8 <= dados.length) {
-                val alto = dados.substring(i, i + 2).toInt(16)
-                val meio = dados.substring(i + 2, i + 4).toInt(16)
-                val baixo = dados.substring(i + 4, i + 6).toInt(16)
-                val estado = dados.substring(i + 6, i + 8).toInt(16)
-                i += 8
-                if (alto == 0 && meio == 0 && baixo == 0) continue
-                lista += FalhaUds(Dtc.codigo(alto, meio), baixo, estado)
-            }
-            return RespostaUds.Falhas(lista)
+    /**
+     * Interpreta as respostas ao "A9 81 <máscara>" (cabeçalhos ligados, formato CAN cru, linhas já passaram por [Elm327.limpar]).
+     * Cada quadro de 8 bytes: 81, código (2 bytes), estado (2 bytes), 3 de sobra. Código 0000 marca o fim.
+     * Só vale quadro vindo do endereço [resposta]; o resto é ruído.
+     */
+    fun interpretar(linhas: List<String>, resposta: Int): RespostaGm {
+        val lista = ArrayList<FalhaGm>()
+        var recebeu = false
+        for (linha in linhas) {
+            if (linha.length < 3 + 10 || !ehHex(linha)) continue
+            val cab = linha.substring(0, 3).toInt(16)
+            if (cab != resposta) continue
+            val dados = linha.substring(3)
+            if (dados.length % 2 != 0) continue
+            val b = (0 until dados.length / 2).map { dados.substring(it * 2, it * 2 + 2).toInt(16) }
+            if (b[0] != 0x81) continue
+            recebeu = true
+            if (b[1] == 0 && b[2] == 0) continue // fim da lista
+            val falha = FalhaGm(Dtc.codigo(b[1], b[2]), b[3], b[4])
+            if (lista.none { it.codigo == falha.codigo }) lista += falha
         }
-        return negativa ?: RespostaUds.SemResposta
+        return if (recebeu) RespostaGm.Falhas(lista) else RespostaGm.SemResposta
     }
 
     fun nomeDoModulo(pedido: Int): String = when (pedido) {
         0x7E0 -> "Central do motor"
-        0x7E1 -> "Central do câmbio"
+        0x7E1, 0x7E2 -> "Central do câmbio"
+        0x241 -> "Carroceria (BCM)"
+        0x242 -> "Direção elétrica (EPS)"
+        0x243 -> "ABS / freios"
+        0x244 -> "Central multimídia"
+        0x246 -> "Módulo SIC"
+        0x247 -> "Airbag (SRS)"
+        0x249 -> "Faróis (AHL/AFL)"
+        0x24B -> "Suspensão"
+        0x24C -> "Painel de instrumentos"
+        0x251 -> "Ar-condicionado"
+        0x254 -> "Freio de estacionamento"
         else -> String.format(Locale.US, "Módulo 0x%X", pedido)
     }
 
-    /** "7A1:7A9,7B0:7B8" */
-    fun formatarConhecidos(pares: List<Pair<Int, Int>>): String =
-        pares.joinToString(",") { String.format(Locale.US, "%X:%X", it.first, it.second) }
-
-    fun lerConhecidos(texto: String?): List<Pair<Int, Int>> =
-        texto.orEmpty().split(',').mapNotNull {
-            val p = it.trim().split(':')
-            if (p.size != 2) return@mapNotNull null
-            val a = p[0].toIntOrNull(16) ?: return@mapNotNull null
-            val b = p[1].toIntOrNull(16) ?: return@mapNotNull null
-            if (a !in 0x100..0x7FF || b !in 0x100..0x7FF) null else a to b
-        }
-
-    private fun textoEstado(f: FalhaUds): String =
-        if (f.ativa) "falhando agora" else "histórica (não está falhando agora)"
-
-    fun linha(f: FalhaUds): String =
-        String.format(Locale.US, "%s — %s [tipo %02X; %s]", f.codigo, Dtc.descrever(f.codigo), f.tipoDeFalha, textoEstado(f))
+    fun linha(f: FalhaGm): String =
+        String.format(Locale.US, "%s — %s [estado cru: %s]", f.codigo, Dtc.descrever(f.codigo), f.estadoTexto)
 
     fun montarRelatorio(
         r: ResultadoModulos,
@@ -153,10 +128,8 @@ object Uds {
         appendLine("RELATÓRIO DE FALHAS DOS OUTROS MÓDULOS — BORDO $versaoApp")
         appendLine("Lido em: ${formatarHora(r.lidoEmMs)}")
         appendLine("Protocolo: ${protocolo ?: "não informado"}")
-        appendLine(
-            "Só leitura (UDS 19 02). " +
-                (if (r.varreu) (if (r.buscaAmpliada) "Busca ampliada de endereços." else "Busca padrão de endereços.") else "Módulos já conhecidos."),
-        )
+        appendLine("Só leitura (GMLAN A9 81, como o Car Scanner). Módulos testados: ${ENDERECOS.size}.")
+        appendLine("O \"estado cru\" ainda não é traduzido: não dá para dizer só por ele se a falha está ativa.")
         appendLine()
         if (r.modulos.isEmpty()) appendLine("Nenhum módulo respondeu.")
         for (m in r.modulos) {
@@ -164,11 +137,9 @@ object Uds {
                 String.format(Locale.US, "%s (pedido 0x%X, resposta 0x%X)", nomeDoModulo(m.pedido), m.pedido, m.resposta),
             )
             when (val f = m.falhas) {
-                is RespostaUds.Falhas ->
+                is RespostaGm.Falhas ->
                     if (f.lista.isEmpty()) appendLine("  nenhuma falha") else f.lista.forEach { appendLine("  ${linha(it)}") }
-                is RespostaUds.Negativa ->
-                    appendLine(String.format(Locale.US, "  o módulo respondeu, mas recusou ler as falhas (código 0x%02X)", f.nrc))
-                RespostaUds.SemResposta -> appendLine("  sem resposta à leitura de falhas")
+                RespostaGm.SemResposta -> appendLine("  respondeu que está presente, mas sem resposta à leitura de falhas")
             }
             appendLine("  resposta crua: ${m.bruto.ifBlank { "(vazia)" }}")
         }

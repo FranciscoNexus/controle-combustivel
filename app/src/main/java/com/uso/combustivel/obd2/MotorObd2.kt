@@ -14,10 +14,10 @@ import com.uso.combustivel.dominio.ErroFalhas
 import com.uso.combustivel.dominio.EstadoFalhas
 import com.uso.combustivel.dominio.EstadoModulos
 import com.uso.combustivel.dominio.ModuloLido
-import com.uso.combustivel.dominio.PedidoModulos
 import com.uso.combustivel.dominio.ResultadoModulos
-import com.uso.combustivel.dominio.RespostaUds
-import com.uso.combustivel.dominio.Uds
+import com.uso.combustivel.dominio.FalhaGm
+import com.uso.combustivel.dominio.Gmlan
+import com.uso.combustivel.dominio.RespostaGm
 import com.uso.combustivel.dominio.LeituraFalhas
 import com.uso.combustivel.dominio.ModoFalhas
 import com.uso.combustivel.dominio.PedidoFalhas
@@ -496,22 +496,21 @@ class MotorObd2(
     // ------------------------------------------------------------------ outros módulos (só leitura)
 
     /**
-     * Procura os outros módulos do carro (UDS 19 02 FF em cada endereço CAN) e lê as falhas deles.
-     * SÓ LEITURA: nada é escrito nem apagado. Só roda com o carro parado; a gravação do painel fica parada durante a busca.
+     * Lê as falhas dos outros módulos do carro com GMLAN "A9 81", como o Car Scanner faz (visto no log dele).
+     * SÓ LEITURA: nada é escrito nem apagado. Só roda com o carro parado; a gravação do painel fica parada durante a leitura.
      */
     private suspend fun atenderPedidoModulos(leitura: LeituraObd2) {
-        val pedido = Obd2Estado.pedidosModulos.tryReceive().getOrNull() ?: return
+        Obd2Estado.pedidosModulos.tryReceive().getOrNull() ?: return
         val anterior = (Obd2Estado.modulos.value as? EstadoModulos.Pronto)?.resultado
         if ((leitura.velocidadeKmh ?: 0.0) > 0.0) {
             Obd2Estado.registrar("Leitura dos outros módulos recusada: carro em movimento")
             Obd2Estado.modulos.value = EstadoModulos.Erro(ErroFalhas.CARRO_EM_MOVIMENTO, anterior)
             return
         }
-        val ampliada = pedido == PedidoModulos.BUSCA_AMPLIADA
-        Obd2Estado.modulos.value = EstadoModulos.Escaneando(0, 0, true)
-        Obd2Estado.registrar("Outros módulos: ${if (ampliada) "busca ampliada" else "leitura"} iniciada")
+        Obd2Estado.modulos.value = EstadoModulos.Escaneando(0, 0)
+        Obd2Estado.registrar("Outros módulos: leitura iniciada (GMLAN A9 81)")
         val resultado = try {
-            lerOutrosModulos(ampliada)
+            lerOutrosModulos()
         } finally {
             withContext(NonCancellable) { restaurarElm() }
         }
@@ -520,65 +519,61 @@ class MotorObd2(
 
     private suspend fun restaurarElm() {
         if (!transporte.estaAberto) return
-        for (cmd in listOf("ATCRA", "ATFCSM0", "ATSH7DF", "ATAT1", "ATST32", "ATH0")) {
+        for (cmd in listOf("ATCAF1", "ATAR", "ATCRA", "ATFCSM0", "ATSH7DF", "ATAT1", "ATST32", "ATH0")) {
             transporte.comando(cmd, 1_500)
         }
     }
 
-    private suspend fun lerOutrosModulos(ampliada: Boolean): EstadoModulos {
-        val conhecidos = if (ampliada) emptyList() else Uds.lerConhecidos(preferencias.getString(CHAVE_MODULOS, null))
-        val varreu = conhecidos.isEmpty()
-        val pares = if (varreu) varrerEnderecos(ampliada) ?: return EstadoModulos.Erro(ErroFalhas.SEM_CONEXAO) else conhecidos
-        if (varreu) preferencias.edit().putString(CHAVE_MODULOS, Uds.formatarConhecidos(pares)).apply()
-
-        // Lê as falhas de cada módulo achado (cabeçalho e filtro de resposta só dele).
-        transporte.comando("ATAT1", 1_500)
-        transporte.comando("ATST32", 1_500)
-        transporte.comando("ATH0", 1_500)
-        val lidos = ArrayList<ModuloLido>()
-        for ((i, par) in pares.withIndex()) {
-            if (!transporte.estaAberto) return EstadoModulos.Erro(ErroFalhas.SEM_CONEXAO)
-            Obd2Estado.modulos.value = EstadoModulos.Escaneando(100 * i / maxOf(1, pares.size), pares.size, false)
-            val (pedido, resposta) = par
-            transporte.comando("ATSH%03X".format(pedido), 1_500)
-            transporte.comando("ATCRA%03X".format(resposta), 1_500)
-            transporte.comando("ATFCSH%03X".format(pedido), 1_500)
-            transporte.comando("ATFCSD300000", 1_500)
-            transporte.comando("ATFCSM1", 1_500)
-            var r = transporte.comando("1902FF", 4_000)
-            var uds = Uds.interpretar(Elm327.limpar(r.texto))
-            if (uds is RespostaUds.SemResposta) {
-                delay(300)
-                r = transporte.comando("1902FF", 4_000)
-                uds = Uds.interpretar(Elm327.limpar(r.texto))
-            }
-            Obd2Estado.registrar("Módulo %X: 1902FF -> %s".format(pedido, resumir(r.texto)))
-            lidos += ModuloLido(pedido, resposta, uds, resumir(r.texto))
-        }
-        return EstadoModulos.Pronto(ResultadoModulos(System.currentTimeMillis(), lidos, ampliada, varreu))
-    }
-
-    /** Testa os endereços candidatos com "1902FF" (só leitura) e devolve (pedido, resposta) de quem respondeu; null se a conexão caiu. */
-    private suspend fun varrerEnderecos(ampliada: Boolean): List<Pair<Int, Int>>? {
+    private suspend fun lerOutrosModulos(): EstadoModulos {
         transporte.comando("ATH1", 1_500)
         transporte.comando("ATAT0", 1_500)
-        transporte.comando("ATST20", 1_500)
-        val candidatos = Uds.candidatos(ampliada)
-        val achados = ArrayList<Pair<Int, Int>>()
-        for ((i, pedido) in candidatos.withIndex()) {
-            if (!transporte.estaAberto) return null
-            transporte.comando("ATSH%03X".format(pedido), 1_000)
-            val r = transporte.comando("1902FF", 1_500)
-            val resposta = Uds.enderecoDaResposta(Elm327.limpar(r.texto))
-            if (resposta != null) {
-                achados += pedido to resposta
-                Obd2Estado.registrar("Módulo achado: pedido %X, resposta %X".format(pedido, resposta))
+        transporte.comando("ATST64", 1_500)
+        val lidos = ArrayList<ModuloLido>()
+        val enderecos = Gmlan.ENDERECOS
+        for ((i, pedido) in enderecos.withIndex()) {
+            if (!transporte.estaAberto) return EstadoModulos.Erro(ErroFalhas.SEM_CONEXAO)
+            Obd2Estado.modulos.value = EstadoModulos.Escaneando(100 * i / enderecos.size, lidos.size)
+            val resposta = Gmlan.enderecoDaResposta(pedido)
+            transporte.comando("ATSH%03X".format(pedido), 1_500)
+            transporte.comando("ATCF%03X".format(Gmlan.filtroDeRecebimento(pedido)), 1_500)
+            transporte.comando("ATCM4FF", 1_500)
+            transporte.comando("ATCAF1", 1_500)
+            // 1) está aí? ("3E" = tester present, inofensivo). Duas tentativas.
+            var presente = false
+            for (tentativa in 1..2) {
+                val r = transporte.comando("3E", 1_500)
+                if (Gmlan.moduloPresente(Elm327.limpar(r.texto))) {
+                    presente = true
+                    break
+                }
             }
-            if (i % 8 == 0 || resposta != null) {
-                Obd2Estado.modulos.value = EstadoModulos.Escaneando(100 * i / candidatos.size, achados.size, true)
+            if (!presente) continue
+            // 2) lê as falhas (quadros crus, sem formatação automática do ELM)
+            transporte.comando("ATCAF0", 1_500)
+            val falhas = ArrayList<FalhaGm>()
+            var recebeu = false
+            val brutos = ArrayList<String>()
+            for (mascara in Gmlan.MASCARAS) {
+                val r = transporte.comando("03A981$mascara", 3_000)
+                brutos += resumir(r.texto)
+                when (val g = Gmlan.interpretar(Elm327.limpar(r.texto), resposta)) {
+                    is RespostaGm.Falhas -> {
+                        recebeu = true
+                        for (f in g.lista) if (falhas.none { it.codigo == f.codigo }) falhas += f
+                    }
+                    RespostaGm.SemResposta -> Unit
+                }
             }
+            transporte.comando("ATCAF1", 1_500)
+            Obd2Estado.registrar("Módulo %X: A9 81 -> %d falha(s)".format(pedido, falhas.size))
+            lidos += ModuloLido(
+                pedido,
+                resposta,
+                if (recebeu) RespostaGm.Falhas(falhas) else RespostaGm.SemResposta,
+                brutos.joinToString(" | "),
+            )
         }
-        return achados
+        return EstadoModulos.Pronto(ResultadoModulos(System.currentTimeMillis(), lidos))
     }
 
     // ------------------------------------------------------------------ gravação
@@ -695,9 +690,6 @@ class MotorObd2(
 
         /** Onde fica guardada a lista de falhas da última limpeza (texto "ms;P0133,P0420"). */
         const val CHAVE_LIMPEZA = "ultima_limpeza_falhas"
-
-        /** Módulos que já responderam ("7A1:7A9,..."), para a leitura seguinte não varrer de novo. */
-        const val CHAVE_MODULOS = "modulos_conhecidos"
 
         /** Monta o texto do relatório de conexão com tudo o que o app sabe agora. */
         suspend fun relatorioAtual(contexto: Context, versaoApp: String): String {

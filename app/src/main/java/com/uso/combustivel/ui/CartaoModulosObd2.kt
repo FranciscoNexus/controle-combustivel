@@ -30,8 +30,8 @@ import com.uso.combustivel.dominio.EstadoObd2
 import com.uso.combustivel.dominio.ModuloLido
 import com.uso.combustivel.dominio.PedidoModulos
 import com.uso.combustivel.dominio.ResultadoModulos
-import com.uso.combustivel.dominio.RespostaUds
-import com.uso.combustivel.dominio.Uds
+import com.uso.combustivel.dominio.RespostaGm
+import com.uso.combustivel.dominio.Gmlan
 import com.uso.combustivel.obd2.Obd2Estado
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -78,18 +78,10 @@ fun CartaoModulosObd2(conectado: EstadoObd2, versaoApp: String) {
                 onClick = {
                     copiado = false
                     Obd2Estado.pedidosModulos.trySend(PedidoModulos.LER)
-                    Obd2Estado.modulos.value = EstadoModulos.Escaneando(0, 0, true)
+                    Obd2Estado.modulos.value = EstadoModulos.Escaneando(0, 0)
                 },
                 enabled = pronto && !ocupado,
             ) { Text(stringResource(R.string.obd2_modulos_ler)) }
-            TextButton(
-                onClick = {
-                    copiado = false
-                    Obd2Estado.pedidosModulos.trySend(PedidoModulos.BUSCA_AMPLIADA)
-                    Obd2Estado.modulos.value = EstadoModulos.Escaneando(0, 0, true)
-                },
-                enabled = pronto && !ocupado,
-            ) { Text(stringResource(R.string.obd2_modulos_ampliada)) }
             if (!pronto) {
                 Text(
                     text = stringResource(R.string.obd2_falhas_conecte),
@@ -100,11 +92,7 @@ fun CartaoModulosObd2(conectado: EstadoObd2, versaoApp: String) {
 
             (estado as? EstadoModulos.Escaneando)?.let {
                 Text(
-                    text = stringResource(
-                        if (it.procurando) R.string.obd2_modulos_procurando else R.string.obd2_modulos_lendo,
-                        it.percentual,
-                        it.encontrados,
-                    ),
+                    text = stringResource(R.string.obd2_modulos_lendo, it.percentual, it.encontrados),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.tertiary,
                 )
@@ -140,7 +128,7 @@ fun CartaoModulosObd2(conectado: EstadoObd2, versaoApp: String) {
                     onClick = {
                         areaDeTransferencia.setText(
                             AnnotatedString(
-                                Uds.montarRelatorio(resultado, versaoApp, info.protocolo) { hora(it, "dd/MM/yyyy HH:mm") },
+                                Gmlan.montarRelatorio(resultado, versaoApp, info.protocolo) { hora(it, "dd/MM/yyyy HH:mm") },
                             ),
                         )
                         copiado = true
@@ -162,12 +150,12 @@ fun CartaoModulosObd2(conectado: EstadoObd2, versaoApp: String) {
 private fun ModuloNaTela(m: ModuloLido) {
     Column(modifier = Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
-            text = Uds.nomeDoModulo(m.pedido),
+            text = Gmlan.nomeDoModulo(m.pedido),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface,
         )
         when (val f = m.falhas) {
-            is RespostaUds.Falhas -> {
+            is RespostaGm.Falhas -> {
                 if (f.lista.isEmpty()) {
                     Text(
                         text = stringResource(R.string.obd2_falhas_nenhuma),
@@ -188,20 +176,13 @@ private fun ModuloNaTela(m: ModuloLido) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = stringResource(
-                            if (falha.ativa) R.string.obd2_modulos_ativa else R.string.obd2_modulos_historica,
-                        ),
+                        text = stringResource(R.string.obd2_modulos_estado_cru, falha.estadoTexto),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            is RespostaUds.Negativa -> Text(
-                text = stringResource(R.string.obd2_modulos_recusou, f.nrc),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            RespostaUds.SemResposta -> Text(
+            RespostaGm.SemResposta -> Text(
                 text = stringResource(R.string.obd2_modulos_sem_resposta),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
